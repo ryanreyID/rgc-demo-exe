@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: windows-latest
@@ -18,3 +20,8 @@ jobs:
           name: RGC-Demo-portable-exe
           path: dist/*.exe
           if-no-files-found: error
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0-beta
+          name: RGC Demo 1.0.0-beta
+          files: dist/*.exe
