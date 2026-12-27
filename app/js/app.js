@@ -792,7 +792,11 @@ function autoPrintReceipt(tx) {
   if (window.__saveOnly) { window.__saveOnly = false; tx.printed = false; save(); toast('Transaksi tersimpan — struk belum dicetak, ada di Laporan.'); setTimeout(function(){ if (view === 'kasir' && !cart.length && !cartMeta.asked) customerPopup(false); }, 400); return; }
   tx.printed = true; save();
   var txt = receiptText(tx);
-  if (state.store.printerMethod === 'browser') { $('#printarea').innerHTML = '<pre style="font-family:Consolas,monospace;font-size:12px;white-space:pre-wrap">' + esc(txt) + '</pre>'; window.print(); toast('Pembayaran berhasil — struk dicetak via browser.'); }
+  if (window.rgcNative && window.rgcNative.printSilent) {
+    window.rgcNative.printSilent('<pre style="font-family:Consolas,monospace;font-size:12px;white-space:pre-wrap;margin:0">' + esc(txt) + '</pre>').then(function (result) {
+      toast(result && result.success ? 'Pembayaran berhasil. Struk dicetak diam ke ' + (result.printer || 'printer default') + '.' : 'Cetak diam gagal: ' + ((result && result.failureReason) || 'printer tidak ditemukan') + '. Cetak ulang dari Laporan.');
+    }).catch(function (error) { toast('Cetak diam gagal: ' + error.message + '. Cetak ulang dari Laporan.'); });
+  } else if (state.store.printerMethod === 'browser') { $('#printarea').innerHTML = '<pre style="font-family:Consolas,monospace;font-size:12px;white-space:pre-wrap">' + esc(txt) + '</pre>'; window.print(); toast('Pembayaran berhasil — struk dicetak via browser.'); }
   else if (btChar || usbDev) { printReceipt(txt); toast('Pembayaran berhasil — struk langsung dicetak.'); }
   else { toast('Pembayaran berhasil. Printer belum tersambung, struk belum dicetak — sambungkan printer di Pengaturan, cetak ulang dari Laporan.'); }
   setTimeout(function(){ if (view === 'kasir' && !cart.length && !cartMeta.asked) customerPopup(false); }, 400);

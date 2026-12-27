@@ -4,6 +4,7 @@
     "appId": "id.rgstudio.rgcdemo",
     "files": [
       "main.js",
+        "preload.js",
       "app/**/*",
       "package.json"
     ],

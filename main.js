@@ -1,6 +1,6 @@
 // RGC Demo — Electron portable (Windows x64)
 // RG Studio · creator @ryanreynaldy
-const { app, BrowserWindow, Menu, shell, session } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, shell, session } = require('electron');
 const path = require('path');
 const { autoUpdater } = require('electron-updater');
 
@@ -14,7 +14,8 @@ function createWindow() {
     backgroundColor: '#0b1220',
     autoHideMenuBar: true,
     webPreferences: {
-      nodeIntegration: false,
+      preload: path.join(__dirname, 'preload.js'),
+        nodeIntegration: false,
       contextIsolation: true,
       sandbox: true,
     },
@@ -29,6 +30,44 @@ function createWindow() {
     return { action: 'deny' };
   });
 }
+
+// Cetak diam struk ke printer POS-58/micro, atau printer default bila tidak ditemukan.
+ipcMain.handle('print-silent', async (event, html) => {
+  let printWindow = null;
+  try {
+    const printers = await event.sender.getPrintersAsync();
+    const target =
+      printers.find((printer) => /pos-?58|micro/i.test(printer.name + ' ' + (printer.displayName || ''))) ||
+      printers.find((printer) => printer.isDefault) ||
+      null;
+    printWindow = new BrowserWindow({
+      show: false,
+      webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true },
+    });
+    await printWindow.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(String(html || '')));
+    return await new Promise((resolve) => {
+      printWindow.webContents.print(
+        {
+          silent: true,
+          deviceName: target ? target.name : undefined,
+          printBackground: true,
+          margins: { marginType: 'none' },
+        },
+        (success, failureReason) => {
+          resolve({
+            success: success,
+            failureReason: failureReason || null,
+            printer: target ? target.name : null,
+          });
+        }
+      );
+    });
+  } catch (error) {
+    return { success: false, failureReason: String((error && error.message) || error), printer: null };
+  } finally {
+    if (printWindow && !printWindow.isDestroyed()) printWindow.close();
+  }
+});
 
 app.whenReady().then(() => {
   // Izin printer USB & Bluetooth: izinkan perangkat dan pilih perangkat pertama.
