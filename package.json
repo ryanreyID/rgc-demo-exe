@@ -7,12 +7,18 @@
       "app/**/*",
       "package.json"
     ],
+    "nsis": {
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "RGC-Demo-${version}-setup.exe",
+      "oneClick": false
+    },
     "portable": {
       "artifactName": "RGC-Demo-${version}-portable.exe"
     },
     "productName": "RGC-Demo",
     "win": {
       "target": [
+        "nsis",
         "portable"
       ]
     },
@@ -34,7 +40,7 @@
   "name": "rgc-demo",
   "productName": "RGC-Demo",
   "scripts": {
-    "dist:win": "electron-builder --win portable --x64",
+    "dist:win": "electron-builder --win nsis portable --x64 --publish never",
     "start": "electron ."
   },
   "version": "1.0.0-beta",
