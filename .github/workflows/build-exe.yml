@@ -14,14 +14,18 @@ jobs:
         with:
           node-version: 20
       - run: npm install
-      - run: npx electron-builder --win portable --x64 --publish never
+      - run: npx electron-builder --win nsis portable --x64 --publish never
       - uses: actions/upload-artifact@v4
         with:
-          name: RGC-Demo-portable-exe
-          path: dist/*.exe
+          name: RGC-Demo-windows-exe
+          path: |
+            dist/*.exe
+            dist/latest.yml
           if-no-files-found: error
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.0-beta
           name: RGC Demo 1.0.0-beta
-          files: dist/*.exe
+          files: |
+            dist/*.exe
+            dist/latest.yml
