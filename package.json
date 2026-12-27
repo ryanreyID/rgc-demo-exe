@@ -1,0 +1,44 @@
+{
+  "author": "RG Studio",
+  "build": {
+    "appId": "id.rgstudio.rgcdemo",
+    "files": [
+      "main.js",
+      "app/**/*",
+      "package.json"
+    ],
+    "portable": {
+      "artifactName": "RGC-Demo-${version}-portable.exe"
+    },
+    "productName": "RGC-Demo",
+    "win": {
+      "target": [
+        "portable"
+      ]
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "ryanreyID",
+        "repo": "rgc-demo-exe"
+      }
+    ]
+  },
+  "description": "RGC Demo \u2014 POS Toko Sembako & Grosir (Windows portable). RG Studio @ryanreynaldy",
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  },
+  "license": "UNLICENSED",
+  "main": "main.js",
+  "name": "rgc-demo",
+  "productName": "RGC-Demo",
+  "scripts": {
+    "dist:win": "electron-builder --win portable --x64",
+    "start": "electron ."
+  },
+  "version": "1.0.0-beta",
+  "dependencies": {
+    "electron-updater": "^6.3.9"
+  }
+}
