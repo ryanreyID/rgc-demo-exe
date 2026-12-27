@@ -101,6 +101,24 @@ app.whenReady().then(() => {
   });
 });
 
+ipcMain.handle('app-version', () => app.getVersion());
+
+ipcMain.handle('check-update', async () => {
+  const current = app.getVersion();
+  if (!app.isPackaged || process.env.PORTABLE_EXECUTABLE_DIR) {
+    return { ok: false, current, latest: null, updateAvailable: false, message: 'Cek pembaruan hanya tersedia pada aplikasi terinstal (NSIS), bukan mode pengembangan/portable.' };
+  }
+  try {
+    autoUpdater.allowPrerelease = true;
+    const result = await autoUpdater.checkForUpdates();
+    const latest = result && result.updateInfo ? result.updateInfo.version : null;
+    const updateAvailable = result && typeof result.isUpdateAvailable === 'boolean' ? result.isUpdateAvailable : !!(latest && latest !== current);
+    return { ok: true, current, latest, updateAvailable, message: updateAvailable ? 'Pembaruan versi ' + latest + ' tersedia dan sedang diunduh di latar belakang.' : 'Aplikasi sudah versi terbaru (' + current + ').' };
+  } catch (err) {
+    return { ok: false, current, latest: null, updateAvailable: false, message: 'Gagal memeriksa pembaruan: ' + (err && err.message ? err.message : String(err)) };
+  }
+});
+
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });

@@ -1552,7 +1552,7 @@ function vPengaturan() {
   var s = state.store;
   $('#main').innerHTML = topbar('Pengaturan', 'Pilih kategori pengaturan di bawah, lalu Simpan pengaturan.') +
   '<div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:14px;-webkit-overflow-scrolling:touch">' +
-  [['set-toko','Toko & Struk'],['set-kasir','Kasir & Pembayaran'],['set-printer','Printer'],['set-data','Data & Backup'],['set-panduan','Panduan & Bantuan'],['set-shortcut','Shortcut']].map(function (c) {
+  [['set-toko','Toko & Struk'],['set-kasir','Kasir & Pembayaran'],['set-printer','Printer'],['set-data','Data & Backup'],['set-panduan','Panduan & Bantuan'],['set-versi','Versi & Pembaruan'],['set-shortcut','Shortcut']].map(function (c) {
     return '<button class="btn ghost sm" data-setcat="' + c[0] + '" style="flex:none">' + c[1] + '</button>';
   }).join('') + '</div>' +
   '<div class="grid cols2"><div class="card" id="set-toko"><h3>Toko & Struk</h3><div class="csub">Tampil di kepala dan kaki struk</div>' +
@@ -1636,7 +1636,17 @@ function vPengaturan() {
     '<div style="display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start"><div><label class="f">58mm · fix 32 karakter</label><pre class="receipt w58" id="pv58"></pre></div>' +
     '<div><label class="f">80mm · fix 48 karakter</label><pre class="receipt w80" id="pv80"></pre></div></div></div>';
   $('#main').appendChild(pv);
-  $('#st-theme').onchange = function () { document.body.classList.toggle('dark', this.value === 'gelap'); };
+  var vc = document.createElement('div');
+vc.className = 'card'; vc.id = 'set-versi';
+vc.innerHTML = '<h3>Versi & Pembaruan</h3><div class="csub">Versi aplikasi terinstal dan cek pembaruan dari GitHub Release</div>' +
+'<p style="line-height:1.7">Versi saat ini: <b id="app-version">Memuat…</b></p>' +
+'<button class="btn" id="btn-check-update">Cek pembaruan</button>' +
+'<p id="update-status" style="line-height:1.7;margin-top:10px"></p>';
+$('#main').appendChild(vc);
+if (window.rgcNative && window.rgcNative.appVersion) { window.rgcNative.appVersion().then(function (v) { var el = $('#app-version'); if (el) el.textContent = 'v' + v; }).catch(function () { var el = $('#app-version'); if (el) el.textContent = 'Tidak diketahui'; }); } else { var vEl = $('#app-version'); if (vEl) vEl.textContent = 'Mode web (bukan aplikasi desktop)'; }
+var btnUpdate = $('#btn-check-update');
+if (btnUpdate) btnUpdate.onclick = function () { var st = $('#update-status'); if (!window.rgcNative || !window.rgcNative.checkUpdate) { if (st) st.textContent = 'Cek pembaruan hanya tersedia di aplikasi desktop terinstal.'; return; } btnUpdate.disabled = true; btnUpdate.textContent = 'Memeriksa…'; if (st) st.textContent = 'Memeriksa pembaruan…'; window.rgcNative.checkUpdate().then(function (r) { if (st) st.textContent = (r && r.message) ? r.message : 'Selesai memeriksa pembaruan.'; if (r && r.current) { var el = $('#app-version'); if (el) el.textContent = 'v' + r.current; } }).catch(function (e) { if (st) st.textContent = 'Gagal memeriksa pembaruan: ' + e.message; }).finally(function () { btnUpdate.disabled = false; btnUpdate.textContent = 'Cek pembaruan'; }); };
+$('#st-theme').onchange = function () { document.body.classList.toggle('dark', this.value === 'gelap'); };
   function renderPreview() {
     var store = { name: $('#st-name').value, address: $('#st-addr').value, headerNote: $('#st-header').value, footer: $('#st-footer').value, showSubtotal: $('#st-subtotal').value === '1' };
     var sample = { id: 'TRX-0001', dateText: '27/12 09:00', cashier: session.user.name, customer: 'Warung Bu Tini',
@@ -1672,7 +1682,7 @@ function vPengaturan() {
     }; img.src = URL.createObjectURL(f);
   };
   function showSetCat(cat) {
-    ['set-toko','set-kasir','set-printer','set-data','set-panduan','set-shortcut'].forEach(function (id) {
+    ['set-toko','set-kasir','set-printer','set-data','set-panduan','set-versi','set-shortcut'].forEach(function (id) {
       var el = document.getElementById(id); if (el) el.style.display = id === cat ? '' : 'none';
     });
     var pvEl = document.getElementById('set-preview'); if (pvEl) pvEl.style.display = cat === 'set-toko' ? '' : 'none';
