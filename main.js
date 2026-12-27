@@ -2,6 +2,7 @@
 // RG Studio · creator @ryanreynaldy
 const { app, BrowserWindow, Menu, shell, session } = require('electron');
 const path = require('path');
+const { autoUpdater } = require('electron-updater');
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -49,6 +50,13 @@ app.whenReady().then(() => {
   });
 
   createWindow();
+
+  // Auto-update dari GitHub Release (versi terinstal NSIS; portable dilewati).
+  if (app.isPackaged && !process.env.PORTABLE_EXECUTABLE_DIR) {
+    autoUpdater.allowPrerelease = true;
+    autoUpdater.checkForUpdatesAndNotify().catch(() => {});
+  }
+
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
