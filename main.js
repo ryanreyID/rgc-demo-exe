@@ -1,6 +1,6 @@
 // RGC Demo — Electron portable (Windows x64)
 // RG Studio · creator @ryanreynaldy
-const { app, BrowserWindow, Menu, shell } = require('electron');
+const { app, BrowserWindow, Menu, shell, session } = require('electron');
 const path = require('path');
 
 function createWindow() {
@@ -30,6 +30,24 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  // Izin printer USB & Bluetooth: izinkan perangkat dan pilih perangkat pertama.
+  session.defaultSession.setPermissionCheckHandler(() => true);
+  session.defaultSession.setDevicePermissionHandler(() => true);
+  session.defaultSession.on('select-usb-device', (event, details, callback) => {
+    event.preventDefault();
+    callback(details.deviceList[0]?.deviceId);
+  });
+  session.defaultSession.on('select-bluetooth-device', (event, deviceList, callback) => {
+    event.preventDefault();
+    callback(deviceList[0]?.deviceId);
+  });
+  app.on('web-contents-created', (_event, contents) => {
+    contents.on('select-bluetooth-device', (event, deviceList, callback) => {
+      event.preventDefault();
+      callback(deviceList[0]?.deviceId);
+    });
+  });
+
   createWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
