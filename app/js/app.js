@@ -165,7 +165,7 @@ function renderLogin() {
       '<div><b>Cetak tanpa dialog</b><span>Struk thermal Bluetooth ESC/POS, tanpa persetujuan print Chrome</span></div>' +
       '<div><b>Role karyawan</b><span>Admin, Manager, Kasir — username, shift, dan hak akses terpisah</span></div>' +
     '</div></div>' +
-    '<div class="login-foot">RGC Demo v1.0.8 · RG Studio · creator @ryanreynaldy · Demo presentasi — data contoh, bukan data toko asli</div></div>' +
+    '<div class="login-foot">RGC Demo v1.0.9 · RG Studio · creator @ryanreynaldy · Demo presentasi — data contoh, bukan data toko asli</div></div>' +
   '<div class="login-panel"><div class="login-card">' +
     '<h2>Masuk kasir</h2><p class="sub">Masukkan username dan password karyawan. Setiap penjualan tercatat atas nama karyawan yang bertugas.</p>' +
     '<label class="f">Username</label><input class="inp" id="login-user" placeholder="admin" value="admin" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other">' +
@@ -244,7 +244,7 @@ function renderApp() { var m0 = document.getElementById('main'); if (m0) m0.styl
   var sh = session.shift;
   $('#app').innerHTML =
   '<aside class="sidebar">' +
-    '<div class="logo"><div class="logo-mark">' + icon('M3 4h2l2.4 12.2a1.8 1.8 0 0 0 1.8 1.4h8.9a1.8 1.8 0 0 0 1.8-1.4L21.5 8H6M10 21h.01M18 21h.01') + '</div><div><b>RGC POS</b><small>Demo v1.0.8</small></div></div>' +
+    '<div class="logo"><div class="logo-mark">' + icon('M3 4h2l2.4 12.2a1.8 1.8 0 0 0 1.8 1.4h8.9a1.8 1.8 0 0 0 1.8-1.4L21.5 8H6M10 21h.01M18 21h.01') + '</div><div><b>RGC POS</b><small>Demo v1.0.9</small></div></div>' +
     '<nav class="nav">' + navItems.map(function (n) {
       return '<button data-nav="' + n[0] + '" title="' + n[1] + '" class="' + (view === n[0] ? 'on' : '') + '">' + icon(n[2]) + '<span>' + n[1] + '</span></button>';
     }).join('') + '</nav>' +
@@ -257,7 +257,7 @@ function renderApp() { var m0 = document.getElementById('main'); if (m0) m0.styl
   '<nav class="bottomnav">' + navItems.map(function (n) {
     return '<button data-nav="' + n[0] + '" class="' + (view === n[0] ? 'on' : '') + '">' + icon(n[2]) + n[1].split(' ')[0] + '</button>';
   }).join('') + '</nav>';
-  document.body.classList.toggle('side-min', window.innerWidth <= 1080 || localStorage.getItem('rgc-side-min') !== '0');
+  document.body.classList.toggle('side-min', localStorage.getItem('rgc-side-min') !== '0');
   var lg = document.querySelector('.sidebar .logo');
   if (lg) lg.onclick = function () { var m = document.body.classList.toggle('side-min'); try { localStorage.setItem('rgc-side-min', m ? '1' : '0'); } catch (e) {} };
   $$('[data-nav]').forEach(function (b) { b.onclick = function () { closeModal(); view = b.dataset.nav; renderApp(); window.scrollTo(0, 0); }; });
@@ -420,7 +420,8 @@ function flushTxQueue() {
 window.addEventListener('online', flushTxQueue);
 function audit(action, detail) {
   state.auditLog = state.auditLog || [];
-  state.auditLog.unshift({ ts: Date.now(), by: session ? session.user.name + ' (' + session.user.role + ')' : '-', action: action, detail: detail });
+  state.auditLog.unshift({ id: uid('a'), ts: Date.now(), by: session ? session.user.name + ' (' + session.user.role + ')' : '-', action: action, detail: detail });
+  if (state.auditLog.length > 500) state.auditLog = state.auditLog.slice(0, 500);
 }
 function downloadFile(name, content, type) {
   var a = document.createElement('a');
@@ -599,7 +600,7 @@ function customerPopup(force) { if (!session || view !== 'kasir') return; var sp
     '');
   var inp = $('#cust-name'); inp.focus();
   function done(name) {
-    cartMeta.customer = name.trim(); cartMeta.asked = true; if (cartMeta.customer && !state.customers.some(function(c){return c.name.toLowerCase()===cartMeta.customer.toLowerCase();})) { state.customers.unshift({ id: uid('c'), name: cartMeta.customer, phone: '', address: '', points: 0, isNew: true }); save(); toast('Pelanggan baru tersimpan: ' + cartMeta.customer); } closeModal(); renderCart();
+    cartMeta.customer = name.trim(); cartMeta.asked = true; if (cartMeta.customer && !state.customers.some(function(c){return c.name.toLowerCase()===cartMeta.customer.toLowerCase();})) { state.customers.unshift({ id: uid('c'), name: cartMeta.customer, phone: '', address: '', points: 0, isNew: true }); audit('Tambah pelanggan', cartMeta.customer + ' · dari popup kasir (nama manual)'); save(); toast('Pelanggan baru tersimpan: ' + cartMeta.customer); } closeModal(); renderCart();
     var si = $('#kasirsearch'); if (si) si.focus();
   }
   var sel = 0, matches = [];
@@ -653,7 +654,7 @@ function renderCart() {
   (cartMeta.method === 'Hutang' ? '<div class="demo-note" style="margin:0 0 12px">Masuk <b>Buku Hutang</b> atas nama pelanggan terpilih. Pilih pelanggan dulu ya.</div>' : '') +
   '<button class="btn block" id="btnpay" style="padding:15px;font-size:16.5px" ' + (cart.length ? '' : 'disabled') + '>Bayar ' + C.fmtRp(t.total) + '</button>' +
   '<div style="display:flex;gap:8px;margin-top:9px"><button class="btn ghost sm" id="btnclearcart" style="flex:1">Kosongkan</button><button class="btn ghost sm" id="btnholdbill" style="flex:1">Tahan bill</button><button class="btn ghost sm" id="btndelcustomer" style="flex:1">Ganti pelanggan</button>' +
-  '<div class="btn ghost sm" style="flex:1;text-align:center;cursor:default;pointer-events:none">' + (btChar ? 'Printer: Tersambung' + (btName ? ' · ' + esc(btName) : '') : 'Printer: Terputus') + '</div></div>';
+  '<div class="btn ghost sm" style="flex:1;text-align:center;cursor:default;pointer-events:none">' + esc(printerStatusText()) + '</div></div>';
   var ci = $('#cartitems'); if (ci) ci.scrollTop = ci.scrollHeight;
   $$('[data-inc]').forEach(function (b) { b.onclick = function () { cart[+b.dataset.inc].qty += 1; save(); renderCart(); var si = $('#kasirsearch'); if (si) si.focus(); }; });
   $$('[data-dec]').forEach(function (b) { b.onclick = function () { var l = cart[+b.dataset.dec]; l.qty -= 1; if (l.qty <= 0) cart.splice(+b.dataset.dec, 1); save(); renderCart(); var si = $('#kasirsearch'); if (si) si.focus(); }; });
@@ -762,6 +763,7 @@ function checkout() {
   var tx = { id: notaId(), ts: Date.now(), cashier: session.user.name, customer: cartMeta.customer,
     lines: JSON.parse(JSON.stringify(cart)), subtotal: t.subtotal, discount: t.discount, tax: t.tax, total: t.total, paid: paid, method: cartMeta.method, split: cartMeta.split || null };
   state.txs.unshift(tx); queueTx(tx);
+  audit('Transaksi baru', tx.id + ' · pelanggan ' + (tx.customer || 'Umum') + ' · total ' + C.fmtRp(tx.total) + ' · bayar ' + tx.method + ' ' + C.fmtRp(tx.paid || 0) + ' · isi: ' + tx.lines.map(function (l) { return l.name + ' ' + C.fmtQty(l.qty) + ' ' + l.unit; }).join(', '));
   if (cartMeta.method === 'Hutang') {
     var cust = state.customers.filter(function (c) { return c.name === cartMeta.customer; })[0];
     state.debts.unshift({ id: uid('h'), customerId: cust ? cust.id : '', customer: cartMeta.customer || 'Umum', amount: t.total, note: tx.id, ts: Date.now(), payments: [] });
@@ -817,7 +819,8 @@ function autoPrintReceipt(tx) { window.__custSuppress = Date.now();
   tx.printed = true; save();
   var txt = receiptText(tx);
   if (window.rgcNative && window.rgcNative.printSilent) { printReceipt(txt, tx); toast('Pembayaran berhasil — struk dicetak diam.'); }
-  else if (state.store.printerMethod === 'browser') { $('#printarea').innerHTML = '<pre style="font-family:Consolas,monospace;font-size:12px;white-space:pre-wrap">' + esc(txt) + '</pre>'; window.print(); toast('Pembayaran berhasil — struk dicetak via browser.'); }
+  else if (androidPrinter && androidBtAddr) { printReceipt(txt, tx); toast('Pembayaran berhasil — struk langsung dicetak.'); }
+  else if (state.store.printerMethod === 'browser' && !androidPrinter) { $('#printarea').innerHTML = '<pre style="font-family:Consolas,monospace;font-size:12px;white-space:pre-wrap">' + esc(txt) + '</pre>'; window.print(); toast('Pembayaran berhasil — struk dicetak via browser.'); }
   else if (btChar || usbDev) { printReceipt(txt); toast('Pembayaran berhasil — struk langsung dicetak.'); }
   else { tx.printed = false; save(); toast('Pembayaran berhasil. Printer belum tersambung, struk belum dicetak — ada di Laporan, sambungkan printer di Pengaturan.'); }
   setTimeout(function(){ if (view === 'kasir' && !cart.length && !cartMeta.asked) customerPopup(false); }, 400);
@@ -837,8 +840,8 @@ function showReceipt(tx, justPaid) {
     '<div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:6px">' +
     (window.rgcNative && window.rgcNative.printSilent
       ? '<label style="display:flex;gap:7px;align-items:center;font-weight:700"><input type="checkbox" id="rc-opt-print" checked> Print (printer Windows, tanpa dialog)</label>'
-      : '<label style="display:flex;gap:7px;align-items:center;font-weight:700"><input type="checkbox" id="rc-opt-print"' + (btChar || usbDev ? ' checked' : '') + '> Print (' + esc({bluetooth:'Bluetooth BLE',usb:'USB',lan:'LAN/Wi-Fi',browser:'via browser'}[state.store.printerMethod || 'bluetooth']) + ')</label>' +
-        '<label style="display:flex;gap:7px;align-items:center;font-weight:700"><input type="checkbox" id="rc-opt-browser"' + (!btChar && !usbDev ? ' checked' : '') + '> Cetak via browser (PC)</label>') +
+      : '<label style="display:flex;gap:7px;align-items:center;font-weight:700"><input type="checkbox" id="rc-opt-print"' + (printerConnected() ? ' checked' : '') + '> Print (' + esc(androidPrinter ? ('Bluetooth' + (androidBtName ? ' · ' + androidBtName : '')) : {bluetooth:'Bluetooth BLE',usb:'USB',lan:'LAN/Wi-Fi',browser:'via browser'}[state.store.printerMethod || 'bluetooth']) + ')</label>' +
+        (androidPrinter ? '' : '<label style="display:flex;gap:7px;align-items:center;font-weight:700"><input type="checkbox" id="rc-opt-browser"' + (!printerConnected() ? ' checked' : '') + '> Cetak via browser (PC)</label>')) +
     '<label style="display:flex;gap:7px;align-items:center;font-weight:700"><input type="checkbox" id="rc-opt-wa"> Kirim WhatsApp</label>' +
     '<label style="display:flex;gap:7px;align-items:center;font-weight:700"><input type="checkbox" id="rc-opt-pdf"> Unduh PDF</label></div>' +
     '<div class="modal-actions">' +
@@ -846,7 +849,9 @@ function showReceipt(tx, justPaid) {
     '<button class="btn" id="rcgo">Kirim / Cetak terpilih</button></div>' +
     (window.rgcNative && window.rgcNative.printSilent
       ? '<p class="msub" style="margin:14px 0 0">Aplikasi Windows mencetak diam ke printer Windows (POS-58 / Epson), <b>tanpa dialog</b>.</p>'
-      : '<p class="msub" style="margin:14px 0 0">Cetak Bluetooth mengirim ESC/POS langsung ke printer thermal BLE, jadi <b>tidak ada dialog persetujuan print Chrome</b>. Printer Bluetooth classic/SPP lama tidak bisa diakses dari Chrome — pakai jalur browser/PC untuk itu.</p>'));
+      : androidPrinter
+        ? '<p class="msub" style="margin:14px 0 0">Aplikasi Android mencetak langsung ke printer Bluetooth (termasuk printer classic/SPP), <b>tanpa dialog</b>.</p>'
+        : '<p class="msub" style="margin:14px 0 0">Cetak Bluetooth mengirim ESC/POS langsung ke printer thermal BLE, jadi <b>tidak ada dialog persetujuan print Chrome</b>. Printer Bluetooth classic/SPP lama tidak bisa diakses dari Chrome — pakai aplikasi Android atau jalur browser/PC untuk itu.</p>'));
   $('#rcclose').onclick = function () { window.__receiptOpen = false; closeModal(); if (view === 'kasir' && !cart.length && !cartMeta.asked) setTimeout(function(){ customerPopup(false); }, 150); };
   var rcp = $('#rcprint'); if (rcp) rcp.onclick = function () {
     $('#printarea').innerHTML = '<pre style="font-family:Consolas,monospace;font-size:12px;white-space:pre-wrap">' + esc(txt) + '</pre>';
@@ -892,15 +897,83 @@ function connectPrinter() {
     .catch(function (e) { toast('Gagal hubungkan printer: ' + e.message); return false; });
 }
 function escposBytes(txt) {
-  var s = state.store || {}, head = [];
-  if (s.logoOn && s.logoRaster) {
-    var raw = atob(s.logoRaster), w = 192, bpr = Math.ceil(w/8), h = Math.floor(raw.length / bpr);
-    head = [0x1b,0x40,0x1b,0x61,0x01,0x1d,0x76,0x30,0x00,bpr%256,Math.floor(bpr/256),h%256,Math.floor(h/256)];
-    for (var i=0;i<raw.length;i++) head.push(raw.charCodeAt(i));
-    head.push(0x0a,0x1b,0x61,0x00);
+  /* ESC/POS dari teks struk: gaya font/bold/underline + potong kertas.
+     Karakter di luar Latin-1 diganti padanan aman supaya printer tidak error. */
+  var styled = escposStyled(txt)
+    .replace(/[\u2013\u2014]/g, '-').replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201c\u201d]/g, '"').replace(/\u2022/g, '*')
+    .replace(/[^\x00-\xFF]/g, '?');
+  var out = new Uint8Array(styled.length);
+  for (var i = 0; i < styled.length; i++) out[i] = styled.charCodeAt(i) & 0xFF;
+  return out;
+}
+function bytesToBase64(bytes) {
+  var bin = '';
+  for (var i = 0; i < bytes.length; i += 8192) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
   }
-  var body = escposBytes(txt);
-  var out = new Uint8Array(head.length + body.length); out.set(head,0); out.set(body,head.length); return out;
+  return btoa(bin);
+}
+/* ---- Printer Android asli (APK Capacitor): Bluetooth classic SPP ----
+   Plugin native RgcPrinter (Java) yang ditanam di APK: daftar printer
+   terpasang (paired), sambung SPP, kirim ESC/POS. Di web/EXE tidak ada,
+   jalur lama (BLE/USB/browser/Windows) tetap jalan seperti sebelumnya. */
+var androidPrinter = (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.RgcPrinter) || null;
+var androidBtAddr = '', androidBtName = '';
+try { androidBtAddr = localStorage.getItem('rgc-android-printer-addr') || ''; androidBtName = localStorage.getItem('rgc-android-printer-name') || ''; } catch (e) {}
+function printerConnected() { return !!(btChar || usbDev || (androidPrinter && androidBtAddr)); }
+function printerStatusText() {
+  if (androidPrinter && androidBtAddr) return 'Printer: Tersambung · ' + androidBtName;
+  if (btChar) return 'Printer: Tersambung' + (btName ? ' · ' + btName : '');
+  if (usbDev) return 'Printer: Tersambung · ' + usbName;
+  return 'Printer: Terputus';
+}
+function connectAndroidPrinter() {
+  if (!androidPrinter) { toast('Jalur printer Android hanya ada di aplikasi Android.'); return Promise.resolve(false); }
+  return androidPrinter.listPaired().then(function (r) {
+    var devs = (r && r.devices) || [];
+    if (!devs.length) {
+      toast('Belum ada printer terpasang. Pasangkan dulu di Pengaturan Bluetooth HP/tablet, lalu kembali ke sini.');
+      return false;
+    }
+    return new Promise(function (resolve) {
+      openModal('<h3>Pilih printer Bluetooth</h3><p class="msub">Printer yang sudah terpasang di HP/tablet ini. Tap untuk menyambungkan.</p>' +
+        devs.map(function (d, i) {
+          return '<button class="btn ghost" data-andprinter="' + i + '" style="display:block;width:100%;text-align:left;margin-bottom:8px">' +
+            esc(d.name || 'Printer') + '<br><span style="color:var(--mut);font-size:12.5px">' + esc(d.address) + '</span></button>';
+        }).join('') +
+        '<div class="modal-actions"><button class="btn ghost" id="andprinter-cancel">Batal</button></div>');
+      $('#andprinter-cancel').onclick = function () { closeModal(); resolve(false); };
+      $$('[data-andprinter]').forEach(function (b) {
+        b.onclick = function () {
+          var d = devs[Number(b.dataset.andprinter)];
+          b.textContent = 'Menyambungkan ke ' + (d.name || 'printer') + '…';
+          androidPrinter.connect({ address: d.address }).then(function () {
+            androidBtAddr = d.address; androidBtName = d.name || 'Printer Bluetooth';
+            try { localStorage.setItem('rgc-android-printer-addr', androidBtAddr); localStorage.setItem('rgc-android-printer-name', androidBtName); } catch (e) {}
+            if (/58/.test(androidBtName)) state.store.paper = '58'; else if (/80|82/.test(androidBtName)) state.store.paper = '80';
+            save(); closeModal(); toast('Printer terhubung: ' + androidBtName + ' · kertas ' + state.store.paper + 'mm'); renderApp(); resolve(true);
+          }).catch(function (e) {
+            toast('Gagal sambung printer: ' + (e && e.message ? e.message : e) + ' — nyalakan printer dan dekatkan.');
+            resolve(false);
+          });
+        };
+      });
+    });
+  }).catch(function (e) {
+    toast('Gagal membaca daftar printer: ' + (e && e.message ? e.message : e));
+    return false;
+  });
+}
+function printAndroid(txt) {
+  var go = function () {
+    androidPrinter.print({ address: androidBtAddr, data: bytesToBase64(escposBytes(txt)) })
+      .then(function () { toast('Struk terkirim ke printer — tanpa dialog.'); })
+      .catch(function (e) {
+        toast('Cetak gagal: ' + (e && e.message ? e.message : e) + ' — cek printer menyala, lalu Tes cetak di Pengaturan.');
+      });
+  };
+  if (androidBtAddr) go(); else connectAndroidPrinter().then(function (ok) { if (ok) go(); });
 }
 function isBoldLine(l) {
   var list = (state.store && state.store.boldLines) || ['Subtotal','TOTAL','Bayar','Kembali','Hutang'];
@@ -960,6 +1033,7 @@ function printUSB(txt) {
 /* Cetak sesuai jalur pilihan klien di pengaturan */
 function printReceipt(txt, tx) {
   var m = state.store.printerMethod || 'bluetooth';
+  if (androidPrinter) { printAndroid(txt); if (tx) { tx.printed = true; save(); } return; }
   if (m === 'usb') return printUSB(txt);
   if (window.rgcNative && window.rgcNative.printSilent) { var pw2 = state.store.paper === '80' ? 72 : 44; var ps2 = document.getElementById('printstyle'); if (!ps2) { ps2 = document.createElement('style'); ps2.id = 'printstyle'; document.head.appendChild(ps2); } ps2.textContent = '@page{size:' + (state.store.paper || '58') + 'mm auto;margin:0}@media print{#printarea{width:' + pw2 + 'mm!important}#printarea pre{font-size:9.5px!important}}'; $('#printarea').innerHTML = '<pre class="receipt w' + (state.store.paper || '58') + '">' + esc(txt) + '</pre>'; window.rgcNative.printSilent('<html><head><meta charset=utf-8><style>@page{size:'+(state.store.paper||'58')+'mm auto;margin:0}body{margin:0}pre{font-family:Consolas,monospace;font-size:9px;line-height:1.4;white-space:pre;width:'+pw2+'mm;margin:0}</style></head><body><pre>'+esc(txt)+'</pre></body></html>').then(function (r) { toast(r && r.success ? 'Struk tercetak: ' + r.printer : 'Cetak gagal: ' + (r && r.reason)); }); if (tx) { tx.printed = true; save(); } return; } if (m === 'browser') { var pw = state.store.paper === '80' ? 76 : state.store.paper === '60' ? 54 : 48; var ps = document.getElementById('printstyle'); if (!ps) { ps = document.createElement('style'); ps.id = 'printstyle'; document.head.appendChild(ps); } ps.textContent = '@page{size:' + (state.store.paper || '58') + 'mm auto;margin:0}@media print{#printarea{width:' + pw + 'mm!important}#printarea pre{font-size:' + '9.5px' + '!important}}'; $('#printarea').innerHTML = '<pre class="receipt ' + (state.store.paper === '80' ? 'w80' : state.store.paper === '60' ? 'w60' : 'w58') + '">' + esc(txt) + '</pre>'; window.print(); return; }
   if (m === 'lan') { toast('Printer LAN ' + (state.store.printerIp || '-') + ': browser tidak bisa kirim raw socket ESC/POS. Jalur ini aktif di versi aplikasi Android; untuk web pakai Bluetooth/USB/cetak browser.'); return; }
@@ -1074,6 +1148,18 @@ function vBarang() {
   $('#btnexport').onclick = exportProductsCSV;
   $('#btnimport').onclick = importProductsCSV;
 }
+/* Hapus barang dari mana pun (daftar luar / form Edit): catat tombstone
+   supaya tidak hidup lagi saat sinkron antar perangkat. */
+function deleteProduct(p) {
+  if (!p) return false;
+  if (!confirm('Hapus ' + p.name + ' dari master barang?')) return false;
+  state.products = state.products.filter(function (x) { return x.id !== p.id; });
+  state.deletedProdIds = state.deletedProdIds || [];
+  if (state.deletedProdIds.indexOf(p.id) < 0) state.deletedProdIds.push(p.id);
+  audit('Hapus barang', p.name + (p.barcode ? ' · barcode ' + p.barcode : '') + ' · ' + p.units.map(function (u) { return u.name + ' ' + C.fmtRp(u.price); }).join(', '));
+  save(); toast(p.name + ' dihapus.');
+  return true;
+}
 function renderBarangRows() {
   var q = barangQuery.toLowerCase();
   var list = state.products.filter(function (p) { return !q || p.name.toLowerCase().indexOf(q) >= 0 || (p.barcode || '').indexOf(q) >= 0; });
@@ -1081,12 +1167,13 @@ function renderBarangRows() {
     return '<tr><td><b>' + esc(p.name) + '</b><div style="color:var(--mut);font-size:12.5px">' + esc(p.category) + (p.barcode ? ' · ' + esc(p.barcode) : '') + '</div></td>' +
       '<td>' + C.sortedUnits(p).map(function (u) { return '<span class="tag grey" style="margin:2px 3px 2px 0">' + esc(u.name) + ' (isi ' + C.fmtQty(u.factor) + ') · ecer ' + C.fmtRp(u.price) + ' · grosir ' + C.fmtRp(u.priceGrosir != null ? u.priceGrosir : u.price) + '</span>'; }).join('') + '</td>' +
       '<td>' + (p.trackStock ? '<b>' + esc(C.stockText(p)) + '</b><div style="color:var(--mut);font-size:12.5px">= ' + C.stockTotals(p).map(function (s) { return C.fmtQty(s.qty) + ' ' + esc(s.name); }).join(' · ') + '</div>' : '<span class="tag grey">Tanpa stok</span>') + '</td>' +
-      '<td style="white-space:nowrap"><button class="btn ghost sm" data-editprod="' + p.id + '">Edit</button> <button class="btn ghost sm" data-stockprod="' + p.id + '">+ Stok</button> <button class="btn ghost sm" data-opname="' + p.id + '">Opname</button> <button class="btn ghost sm" data-label="' + p.id + '">Label</button></td></tr>';
+      '<td style="white-space:nowrap"><button class="btn ghost sm" data-editprod="' + p.id + '">Edit</button> <button class="btn ghost sm" data-stockprod="' + p.id + '">+ Stok</button> <button class="btn danger sm" data-delprod="' + p.id + '">Hapus</button></td></tr>';
   }).join('') + (list.length > 80 ? '<tr><td colspan="4" style="color:var(--mut);padding:12px">Menampilkan 80 dari ' + list.length + ' barang — ketik kata kunci untuk mempersempit.</td></tr>' : '') : '<tr><td colspan="4" class="empty"><b>Tidak ada barang cocok</b></td></tr>';
   $$('[data-editprod]').forEach(function (b) { b.onclick = function () { productForm(findProduct(b.dataset.editprod)); }; });
   $$('[data-stockprod]').forEach(function (b) { b.onclick = function () { stockForm(findProduct(b.dataset.stockprod)); }; });
   $$('[data-opname]').forEach(function (b) { b.onclick = function () { opnameForm(findProduct(b.dataset.opname)); }; });
   $$('[data-label]').forEach(function (b) { b.onclick = function () { labelForm(findProduct(b.dataset.label)); }; });
+  $$('[data-delprod]').forEach(function (b) { b.onclick = function () { if (deleteProduct(findProduct(b.dataset.delprod))) renderBarangRows(); }; });
 }
 var UNIT_PRESETS = ['piece','batang','bungkus','press','slop','tubal','bal','renteng','krt','dus','pack','sachet','kilo','gram','ons','karung','butir','tray','liter','ml','botol','kaleng','kotak','lembar','roll','ikat','plastik','galon','tabung','papan','meter'];
 function unitRowHTML(u) {
@@ -1158,11 +1245,7 @@ function productForm(p) {
     });
   };
   var del = $('#pf-delete');
-  if (del) del.onclick = function () {
-    if (!confirm('Hapus ' + p.name + ' dari master barang?')) return;
-    state.products = state.products.filter(function (x) { return x.id !== p.id; }); audit('Hapus barang', p.name + (p.barcode ? ' · barcode ' + p.barcode : '') + ' · ' + p.units.map(function (u) { return u.name + ' ' + C.fmtRp(u.price); }).join(', '));
-    save(); closeModal(); renderApp(); toast(p.name + ' dihapus.');
-  };
+  if (del) del.onclick = function () { if (deleteProduct(p)) { closeModal(); renderApp(); } };
   var photoData = p.photo || '';
   $('#pf-google').onclick = function () {
     var q = ($('#pf-name').value || p.name || '').trim();
@@ -1219,7 +1302,10 @@ function stockForm(p) {
   $('#sf-cancel').onclick = closeModal;
   $('#sf-save').onclick = function () {
     var add = (parseFloat($('#sf-qty').value) || 0) * (parseFloat($('#sf-unit').value) || 1);
-    p.stockBase += add; save(); closeModal(); renderApp();
+    var __oldStock = p.stockBase;
+    p.stockBase += add;
+    audit('Tambah stok', p.name + ' · +' + C.fmtQty(add) + ' · stok ' + C.fmtQty(__oldStock) + ' → ' + C.fmtQty(p.stockBase));
+    save(); closeModal(); renderApp();
     toast('Stok ' + p.name + ' sekarang ' + C.stockText(p) + '.');
   };
 }
@@ -1297,12 +1383,21 @@ function customerForm(c) {
     openModal('<h3>Hapus pelanggan?</h3><p class="msub">' + esc(c.name) + ' akan dihapus dari daftar pelanggan. Transaksi dan hutang lama tetap ada.</p>' +
       '<div class="modal-actions"><button class="btn ghost" id="cf-del-no">Batal</button><button class="btn" id="cf-del-yes" style="background:#dc2626">Ya, hapus</button></div>');
     $('#cf-del-no').onclick = closeModal;
-    $('#cf-del-yes').onclick = function () { state.customers = state.customers.filter(function (x) { return x.id !== c.id; }); state.deletedCustIds = (state.deletedCustIds || []).concat([c.id]); save(); closeModal(); renderApp(); toast('Pelanggan ' + c.name + ' dihapus.'); };
+    $('#cf-del-yes').onclick = function () { state.customers = state.customers.filter(function (x) { return x.id !== c.id; }); state.deletedCustIds = (state.deletedCustIds || []).concat([c.id]); audit('Hapus pelanggan', c.name + (c.phone ? ' · ' + c.phone : '') + (c.address ? ' · ' + c.address : '')); save(); closeModal(); renderApp(); toast('Pelanggan ' + c.name + ' dihapus.'); };
   };
   $('#cf-save').onclick = function () {
     var name = $('#cf-name').value.trim(); if (!name) { toast('Nama wajib diisi.'); return; }
-    if (c.id) Object.assign(c, { name: name, phone: $('#cf-phone').value.trim(), address: $('#cf-addr').value.trim() });
-    else state.customers.push({ id: uid('c'), name: name, phone: $('#cf-phone').value.trim(), address: $('#cf-addr').value.trim() });
+    if (c.id) {
+      var __chgC = [];
+      if (c.name !== name) __chgC.push('nama ' + c.name + ' → ' + name);
+      if ((c.phone || '') !== $('#cf-phone').value.trim()) __chgC.push('telepon ' + (c.phone || '-') + ' → ' + ($('#cf-phone').value.trim() || '-'));
+      if ((c.address || '') !== $('#cf-addr').value.trim()) __chgC.push('alamat ' + (c.address || '-') + ' → ' + ($('#cf-addr').value.trim() || '-'));
+      Object.assign(c, { name: name, phone: $('#cf-phone').value.trim(), address: $('#cf-addr').value.trim(), isNew: false });
+      audit('Edit pelanggan', name + (__chgC.length ? ' · ' + __chgC.join(' · ') : ' · tanpa perubahan isi'));
+    } else {
+      state.customers.push({ id: uid('c'), name: name, phone: $('#cf-phone').value.trim(), address: $('#cf-addr').value.trim() });
+      audit('Tambah pelanggan', name + ($('#cf-phone').value.trim() ? ' · ' + $('#cf-phone').value.trim() : '') + ($('#cf-addr').value.trim() ? ' · ' + $('#cf-addr').value.trim() : ''));
+    }
     save(); closeModal(); renderApp(); toast('Pelanggan ' + name + ' tersimpan.');
   };
 }
@@ -1321,7 +1416,9 @@ function editTxName(tx, after) {
   inp.onkeydown = function (e) { if (e.key === 'Enter') $('#etn-save').click(); };
   $('#etn-save').onclick = function () {
     var name = inp.value.trim() || 'Umum';
+    var __oldName = tx.customer || 'Umum';
     tx.customer = name;
+    if (__oldName !== name) audit('Edit nama nota', tx.id + ' · ' + __oldName + ' → ' + name + ' · total ' + C.fmtRp(tx.total));
     state.debts.forEach(function (d) { if (d.note && d.note.indexOf(tx.id) === 0) { d.customer = name; var cust = state.customers.filter(function (c) { return c.name === name; })[0]; d.customerId = cust ? cust.id : ''; } });
     save(); closeModal(); if (after) after(); else renderApp();
     toast('Nama nota ' + tx.id + ' diubah jadi ' + name + '.');
@@ -1371,6 +1468,8 @@ function editTx(tx, after) {
     }; });
   };
   $('#et-cancel').onclick = closeModal;
+  var __oldEt = { customer: tx.customer, method: tx.method, paid: tx.paid, total: tx.total,
+    lines: tx.lines.map(function (l) { return l.name + ' ' + C.fmtQty(l.qty) + ' ' + l.unit + ' x ' + C.fmtRp(l.price) + ' = ' + C.fmtRp(l.price * l.qty); }).join(', ') };
   $('#et-save').onclick = function () {
     var lines = [];
     $$('[data-etqty]').forEach(function (inp) {
@@ -1392,7 +1491,11 @@ function editTx(tx, after) {
       if (d) { d.amount = hutang + d.payments.reduce(function (a, x) { return a + x.amount; }, 0); d.customer = tx.customer; }
       else state.debts.unshift({ id: uid('h'), customerId: '', customer: tx.customer, amount: hutang, note: tx.id, ts: tx.ts, payments: [] });
     } else if (d) { state.debts = state.debts.filter(function (x) { return x !== d; }); }
-    audit('Edit transaksi', tx.id + ' total ' + C.fmtRp(tx.total) + ' atas nama ' + tx.customer);
+    audit('Edit transaksi', tx.id + ' · pelanggan ' + __oldEt.customer + ' → ' + tx.customer +
+      ' · total ' + C.fmtRp(__oldEt.total) + ' → ' + C.fmtRp(tx.total) +
+      ' · bayar ' + __oldEt.method + ' ' + C.fmtRp(__oldEt.paid || 0) + ' → ' + tx.method + ' ' + C.fmtRp(tx.paid || 0) +
+      ' · isi lama: ' + __oldEt.lines +
+      ' · isi baru: ' + tx.lines.map(function (l) { return l.name + ' ' + C.fmtQty(l.qty) + ' ' + l.unit + ' x ' + C.fmtRp(l.price) + ' = ' + C.fmtRp(l.price * l.qty); }).join(', '));
     save(); closeModal(); if (after) after(); else renderApp();
     toast('Transaksi ' + tx.id + ' diperbarui.');
     showReceipt(tx);
@@ -1421,7 +1524,9 @@ function vHutang() {
     inp.onkeydown = function (e) { if (e.key === 'Enter') $('#ed-save').click(); };
     $('#ed-save').onclick = function () {
       var name = inp.value.trim() || 'Umum';
+      var __oldDebtName = d.customer;
       d.customer = name;
+      if (__oldDebtName !== name) audit('Edit nama hutang', __oldDebtName + ' → ' + name + ' · sisa ' + C.fmtRp(C.debtRemaining(d)) + (d.note ? ' · nota ' + d.note : ''));
       var cust = state.customers.filter(function (c) { return c.name === name; })[0];
       d.customerId = cust ? cust.id : '';
       state.txs.forEach(function (tx) { if (d.note && d.note.indexOf(tx.id) === 0) tx.customer = name; });
@@ -1439,6 +1544,7 @@ function vHutang() {
       var v = Math.min(sisa, Math.max(0, Number($('#dp-amount').value) || 0));
       if (!v) { toast('Jumlah bayar belum diisi.'); return; }
       d.payments.push({ amount: v, ts: Date.now(), by: session.user.name });
+      audit('Bayar hutang', d.customer + ' · bayar ' + C.fmtRp(v) + ' · sisa ' + C.fmtRp(sisa) + ' → ' + C.fmtRp(C.debtRemaining(d)) + (d.note ? ' · nota ' + d.note : ''));
       save(); closeModal(); renderApp();
       toast(C.debtRemaining(d) === 0 ? 'Hutang ' + d.customer + ' lunas.' : 'Pembayaran tercatat. Sisa ' + C.fmtRp(C.debtRemaining(d)) + '.');
     };
@@ -1447,6 +1553,11 @@ function vHutang() {
 
 /* ---------------- laporan ---------------- */
 function vLaporan() {
+  if (window.__lapOpenedFor !== (session && session.user.id)) {
+    window.__lapOpenedFor = session && session.user.id;
+    audit('Buka Laporan', 'melihat laporan penjualan & laba');
+    save();
+  }
   var days = Number(laporanRange);
   var txs = txInRange(days);
   var omzet = txs.reduce(function (s, t) { return s + t.total; }, 0);
@@ -1529,7 +1640,7 @@ function vLaporan() {
         return tr([esc(n), x.n, C.fmtRp(x.total)]); }).join('')) +
       '<h3>Per metode bayar</h3>' + tbl(['Metode','Total'], rows(byMethod, function(x){ return x; }).map(function(n){
         return tr([n, C.fmtRp(byMethod[n])]); }).join('')) +
-      '<p style="color:#64748f;font-size:12px">RGC Demo v1.0.8 · RG Studio · creator @ryanreynaldy</p></div>';
+      '<p style="color:#64748f;font-size:12px">RGC Demo v1.0.9 · RG Studio · creator @ryanreynaldy</p></div>';
     window.print();
   };
   $('#lapexport').onclick = function () {
@@ -1559,7 +1670,7 @@ function vKaryawan() {
     perms.map(function (r) { return '<tr><td>' + r[0] + '</td>' + ['Admin','Manager','Kasir'].map(function (role) { var v = permVal(role, r[1]); return '<td><select class="inp" data-roleperm="' + role + ':' + r[1] + '" style="width:130px;padding:7px 10px"><option value="1"' + (v ? ' selected' : '') + '>Boleh</option><option value="0"' + (!v ? ' selected' : '') + '>Terkunci</option></select></td>'; }).join('') + '</tr>'; }).join('') +
   '</table></div></div>';
   $('#btnadduser').onclick = function () { userForm(null); };
-  $$('[data-edituser]').forEach(function (b) { b.onclick = function () { userForm(state.users.filter(function (u) { return u.id === b.dataset.edituser; })[0]); }; }); $$('[data-roleperm]').forEach(function (sel) { sel.onchange = function () { var parts = sel.dataset.roleperm.split(':'); if (!confirm('Ubah hak akses ' + parts[0] + ' menjadi ' + (sel.value === '1' ? 'Boleh' : 'Terkunci') + '?')) { sel.value = sel.value === '1' ? '0' : '1'; return; } state.rolePerms = state.rolePerms || {}; state.rolePerms[parts[0]] = state.rolePerms[parts[0]] || {}; state.rolePerms[parts[0]][parts[1]] = sel.value === '1'; save(); toast('Hak akses ' + parts[0] + ' diperbarui.'); }; });
+  $$('[data-edituser]').forEach(function (b) { b.onclick = function () { userForm(state.users.filter(function (u) { return u.id === b.dataset.edituser; })[0]); }; }); $$('[data-roleperm]').forEach(function (sel) { sel.onchange = function () { var parts = sel.dataset.roleperm.split(':'); if (!confirm('Ubah hak akses ' + parts[0] + ' menjadi ' + (sel.value === '1' ? 'Boleh' : 'Terkunci') + '?')) { sel.value = sel.value === '1' ? '0' : '1'; return; } state.rolePerms = state.rolePerms || {}; state.rolePerms[parts[0]] = state.rolePerms[parts[0]] || {}; state.rolePerms[parts[0]][parts[1]] = sel.value === '1'; audit('Ubah hak akses', parts[0] + ' · ' + parts[1] + ' → ' + (sel.value === '1' ? 'Boleh' : 'Terkunci')); save(); toast('Hak akses ' + parts[0] + ' diperbarui.'); }; });
 }
 function userForm(u) {
   var isNew = !u; u = u || { name: '', role: 'Kasir', username: '', password: '', color: '#64748f' };
@@ -1575,12 +1686,39 @@ function userForm(u) {
     var name = $('#uf-name').value.trim(), username = $('#uf-username').value.trim().toLowerCase(), password = $('#uf-password').value;
     if (!name || !username || !password) { toast('Nama, username, dan password wajib diisi.'); return; }
     if (state.users.some(function(x){ return x !== u && (x.username || '').toLowerCase() === username; })) { toast('Username sudah dipakai karyawan lain.'); return; }
-    if (isNew) state.users.push({ id: uid('u'), name: name, role: $('#uf-role').value, username: username, password: password, color: ['#2563eb','#0e9f6e','#f59e0b','#9333ea'][state.users.length % 4] });
-    else Object.assign(u, { name: name, role: $('#uf-role').value, username: username, password: password });
+    if (isNew) {
+      state.users.push({ id: uid('u'), name: name, role: $('#uf-role').value, username: username, password: password, color: ['#2563eb','#0e9f6e','#f59e0b','#9333ea'][state.users.length % 4] });
+      audit('Tambah karyawan', name + ' · role ' + $('#uf-role').value + ' · username ' + username);
+    } else {
+      var __chgU = [];
+      if (u.name !== name) __chgU.push('nama ' + u.name + ' → ' + name);
+      if (u.role !== $('#uf-role').value) __chgU.push('role ' + u.role + ' → ' + $('#uf-role').value);
+      if ((u.username || '') !== username) __chgU.push('username ' + (u.username || '-') + ' → ' + username);
+      if (u.password !== password) __chgU.push('password diganti');
+      Object.assign(u, { name: name, role: $('#uf-role').value, username: username, password: password });
+      audit('Edit karyawan', name + (__chgU.length ? ' · ' + __chgU.join(' · ') : ' · tanpa perubahan isi'));
+    }
     save(); closeModal(); renderApp(); toast('Karyawan ' + name + ' tersimpan.');
   };
 }
-function vRiwayat(){ $('#main').innerHTML = topbar('Riwayat Update','Siapa terakhir mengubah barang, pelanggan, dan data lain — edit, hapus, tambah baru semua terlihat.','') + '<div class="card">' + ((state.auditLog||[]).length ? state.auditLog.slice(0,200).map(function(x){ return '<div style="padding:9px 0;border-bottom:1px solid var(--line)"><b>'+esc(x.action)+'</b> '+esc(x.detail)+'<br><span style="color:var(--mut);font-size:13px">'+dateText(x.ts)+' · oleh '+esc(x.by)+'</span></div>'; }).join('') : 'Belum ada riwayat.') + '</div>'; }
+function vRiwayat(){
+  function detailHtml(d) {
+    return String(d || '').split(' · ').map(function (part) {
+      var i = part.indexOf(' → ');
+      if (i > 0) return esc(part.slice(0, i)) + ' → <b>' + esc(part.slice(i + 3)) + '</b>';
+      return esc(part);
+    }).join('<br>');
+  }
+  $('#main').innerHTML = topbar('Riwayat Update','Siapa mengubah apa, yang diubah apa saja — lama → baru, semua terlihat.','') +
+    '<div class="card">' + ((state.auditLog || []).length
+      ? state.auditLog.slice(0, 500).map(function (x) {
+          return '<div style="padding:11px 0;border-bottom:1px solid var(--line)">' +
+            '<b>' + esc(x.action) + '</b>' +
+            '<div style="line-height:1.65;margin-top:3px">' + detailHtml(x.detail) + '</div>' +
+            '<span style="color:var(--mut);font-size:13px">' + dateText(x.ts) + ' · oleh ' + esc(x.by) + '</span></div>';
+        }).join('')
+      : 'Belum ada riwayat.') + '</div>';
+}
 function vShortcut() {
   var sc = scMap();
   var rows = [['dashboard','Dashboard'],['kasir','Kasir'],['barang','Barang & Stok'],['pelanggan','Pelanggan'],['hutang','Buku Hutang'],['laporan','Laporan'],['karyawan','Karyawan & Role'],['pengaturan','Pengaturan'],['shortcut','Shortcut (halaman ini)'],['riwayat','Riwayat Update'],['cari','Cari barang'],['bayar','Bayar di kasir'],['kosongkan','Kosongkan keranjang'],['tahan','Tahan bill'],['gantipelanggan','Ganti pelanggan'],['scan','Scan kamera'],['refresh','Refresh kasir'],['tema','Tema terang/gelap'],['barangbaru','Barang baru'],['pelangganbaru','Pelanggan baru'],['karyawanbaru','Karyawan baru'],['gantikasir','Ganti kasir'],['keluar','Keluar']];
@@ -1632,10 +1770,10 @@ function vPengaturan() {
   '<div class="card" id="set-savebar"><div class="demo-note" style="margin:0">Isi tulisan struk bebas ditambah apa pun. Tapi <b>layout fix per ukuran</b>: 58mm = 32 karakter, 80mm = 48 karakter, garis tepi terkunci dan tidak bisa dicustom. Tulisan yang melebihi lebar otomatis turun ke baris bawah di dalam batas itu.</div>' +
     '<div style="height:16px"></div>' +
     '<button class="btn ghost" id="st-test">Tes struk</button></div>' +
-  '<div class="card" id="set-versi"><h3>Versi & Pembaruan</h3><div class="csub">RGC Demo <span id="st-version">v1.0.8</span></div><button class="btn" id="st-checkupdate">Cek pembaruan</button> <span id="st-updatemsg" style="color:var(--mut)"></span></div>' +
-  '<div class="card" id="set-printer"><h3>Printer</h3><div class="csub">' + (window.rgcNative ? 'Aplikasi Windows: cetak diam ke printer Windows (POS-58 / Epson), tanpa pairing, tanpa dialog.' : 'HP/tablet: printer Bluetooth langsung tanpa dialog.') + ' Kertas ' + (s.paper || '58') + 'mm.</div>' +
+  '<div class="card" id="set-versi"><h3>Versi & Pembaruan</h3><div class="csub">RGC Demo <span id="st-version">v1.0.9</span></div><button class="btn" id="st-checkupdate">Cek pembaruan</button> <span id="st-updatemsg" style="color:var(--mut)"></span></div>' +
+  '<div class="card" id="set-printer"><h3>Printer</h3><div class="csub">' + (window.rgcNative ? 'Aplikasi Windows: cetak diam ke printer Windows (POS-58 / Epson), tanpa pairing, tanpa dialog.' : androidPrinter ? 'Aplikasi Android: printer Bluetooth langsung (classic/SPP + BLE), tanpa dialog. Pasangkan printer dulu di Pengaturan Bluetooth HP/tablet.' : 'HP/tablet: printer Bluetooth langsung tanpa dialog.') + ' Kertas ' + (s.paper || '58') + 'mm.</div>' +
     (window.rgcNative ? '<p style="line-height:1.7;margin-top:0"><b>Printer Windows terdeteksi otomatis saat cetak.</b> Pastikan POS-58/Epson terpasang di Windows.</p><button class="btn" id="st-test2">Tes cetak</button><input type="hidden" id="st-method" value="browser"><input type="hidden" id="st-ip" value="' + esc(s.printerIp || '') + '">' :
-    '<p style="line-height:1.7;margin-top:0"><b>Status: ' + (btChar ? 'Tersambung · ' + esc(btName) : 'Terputus') + '</b></p>' +
+    '<p style="line-height:1.7;margin-top:0"><b>Status: ' + esc(printerStatusText().replace('Printer: ', '')) + '</b></p>' +
     '<button class="btn" id="st-bt">Sambungkan Bluetooth</button> <button class="btn ghost" id="st-test2">Tes cetak</button>' +
     '<input type="hidden" id="st-method" value="bluetooth"><input type="hidden" id="st-ip" value="' + esc(s.printerIp || '') + '">') +
     '</div>' +
@@ -1687,9 +1825,22 @@ function vPengaturan() {
   }
   $$('[data-setcat]').forEach(function (b) { b.onclick = function () { showSetCat(b.dataset.setcat); }; });
   showSetCat('set-toko');
-  function saveSettings() {
+  var __storeBefore = JSON.parse(JSON.stringify(state.store || {}));
+  function saveSettings(ev) {
     state.store = { name: $('#st-name').value.trim() || 'RGC Demo', address: $('#st-addr').value.trim(), headerNote: $('#st-header').value.trim(), footer: $('#st-footer').value.trim(), paper: $('#st-paper').value, printerMethod: state.store.printerMethod || 'bluetooth', printerIp: $('#st-ip').value.trim(), lowStockWarn: $('#st-lowwarn').value === '1', logoOn: false, logo: '', logoRaster: '', receiptFont: $('#st-font').value, receiptSize: $('#st-fontsize').value, receiptBold: $('#st-bold').value === '1', receiptUnderline: $('#st-underline').value === '1', taxPct: Math.max(0, parseFloat($('#st-tax').value) || 0), theme: state.store.theme || 'terang', showPromo: $('#st-showpromo').value === '1', showPoints: ($('#st-showpoints') ? $('#st-showpoints').value === '1' : false), showDiskon: $('#st-showdiskon').value === '1', payMethods: $$('[data-payset]').filter(function (c) { return c.checked; }).map(function (c) { return c.dataset.payset; }), showSubtotal: $('#st-subtotal').value === '1', showLunas: ($('#st-lunas') ? $('#st-lunas').value === '1' : false), boldLines: $$('[data-boldset]').filter(function (c) { return c.checked; }).map(function (c) { return c.dataset.boldset; }), settingsUpdatedAt: Date.now() };
     try { localStorage.setItem('rgc-settings-backup', JSON.stringify(state.store)); } catch (e) {}
+    if (ev && ev.type === 'change') {
+      var LABELS = { name: 'nama toko', address: 'alamat', headerNote: 'kepala struk', footer: 'kaki struk', paper: 'ukuran kertas', printerIp: 'IP printer', lowStockWarn: 'peringatan stok', receiptFont: 'font struk', receiptSize: 'ukuran huruf struk', receiptBold: 'bold struk', receiptUnderline: 'garis bawah struk', taxPct: 'pajak %', showPromo: 'promo kasir', showPoints: 'poin pelanggan', showDiskon: 'diskon kasir', payMethods: 'metode bayar', showSubtotal: 'subtotal struk', showLunas: 'kotak LUNAS', boldLines: 'baris tebal struk' };
+      var chg = [];
+      Object.keys(LABELS).forEach(function (k) {
+        var a = __storeBefore[k], b = state.store[k];
+        var sa = Array.isArray(a) ? a.join(', ') : String(a == null ? '-' : a);
+        var sb = Array.isArray(b) ? b.join(', ') : String(b == null ? '-' : b);
+        if (sa !== sb) chg.push(LABELS[k] + ' ' + sa + ' → ' + sb);
+      });
+      if (chg.length) audit('Ubah pengaturan', chg.join(' · '));
+      __storeBefore = JSON.parse(JSON.stringify(state.store));
+    }
     save(); }
   $$('#main input, #main select, #main textarea').forEach(function(el){ el.addEventListener('change', saveSettings); el.addEventListener('input', saveSettings); });
   if (window.rgcNative && window.rgcNative.appVersion) window.rgcNative.appVersion().then(function(v){ var e=$('#st-version'); if(e) e.textContent='v'+v; }); var __cu=$('#st-checkupdate'); if(__cu) __cu.onclick=function(){ var m=$('#st-updatemsg'); if(window.rgcNative && window.rgcNative.checkUpdate){ m.textContent='Mengecek…'; window.rgcNative.checkUpdate().then(function(r){ var ver=(r&&r.version)||($('#st-version')?$('#st-version').textContent.replace(/^v/,''):''); m.textContent = (r&&r.error) ? 'Gagal cek: '+r.error : (r&&r.update&&r.update!==ver ? 'Ada versi baru v'+r.update+' — mengunduh otomatis, tutup-buka aplikasi untuk memasang.' : 'Sudah versi terbaru v'+ver+'.'); }).catch(function(){ m.textContent='Gagal cek pembaruan.'; }); } else m.textContent='Web selalu versi terbaru — refresh halaman.'; };
@@ -1699,6 +1850,7 @@ function vPengaturan() {
   };
   $('#st-backup').onclick = function () {
     downloadFile('backup-rgc-demo-' + new Date().toISOString().slice(0,10) + '.json', JSON.stringify(state, null, 2), 'application/json'); try { localStorage.setItem('rgc-last-backup', String(Date.now())); } catch (e) {}
+    audit('Unduh backup', 'backup JSON semua data'); save();
     toast('Backup semua data terunduh.');
   };
   $('#st-restore').onclick = function () { $('#st-restorefile').click(); };
@@ -1706,11 +1858,11 @@ function vPengaturan() {
     var f = this.files[0]; if (!f) return;
     f.text().then(function (txt) {
       try { var data = JSON.parse(txt); if (!data.products || !data.txs) throw new Error('format');
-        state = data; cart = state.cartDraft || []; save(); renderApp(); toast('Data dipulihkan dari backup.');
+        state = data; cart = state.cartDraft || []; audit('Pulihkan backup', 'data diganti dari file backup'); save(); renderApp(); toast('Data dipulihkan dari backup.');
       } catch (e) { toast('File backup tidak valid.'); }
     });
   };
-  $('#st-autodetect').onclick = function () {
+  var __stad = $('#st-autodetect'); if (__stad) __stad.onclick = function () {
     var box = $('#st-detected'); box.innerHTML = 'Mencari perangkat yang pernah terdeteksi…';
     var jobs = [];
     if (navigator.bluetooth && navigator.bluetooth.getDevices) jobs.push(navigator.bluetooth.getDevices().then(function (ds) { return ds.map(function (d) { return 'Bluetooth: <b>' + esc(d.name || d.id) + '</b>'; }); }).catch(function(){ return []; }));
@@ -1722,7 +1874,8 @@ function vPengaturan() {
     });
   };
   var methodSel = $('#st-method'); if (methodSel) { var localMethod = localStorage.getItem('rgc-printer-method'); if (localMethod) methodSel.value = localMethod; methodSel.onchange = function () { localStorage.setItem('rgc-printer-method', methodSel.value); state.store.printerMethod = methodSel.value; }; if (localMethod) state.store.printerMethod = localMethod; }
-  $('#st-bt').onclick = function () {
+  var __stbt = $('#st-bt'); if (__stbt) __stbt.onclick = function () {
+    if (androidPrinter) { connectAndroidPrinter(); return; }
     if (navigator.usb && navigator.usb.getDevices) {
       navigator.usb.getDevices().then(function (ds) {
         if (ds.length) { toast('Printer USB terdeteksi: ' + (ds[0].productName || 'USB') + ' — menyambungkan…'); connectUSBPrinter(); }
@@ -1730,8 +1883,8 @@ function vPengaturan() {
       }).catch(function () { connectPrinter(); });
     } else connectPrinter();
   };
-  $('#st-usb').onclick = connectUSBPrinter;
-  $('#st-reset').onclick = function () {
+  var __stusb = $('#st-usb'); if (__stusb) __stusb.onclick = connectUSBPrinter;
+  var __streset = $('#st-reset'); if (__streset) __streset.onclick = function () {
     if (!confirm('Reset semua data demo ke contoh awal?')) return;
     state = seed(); cart = []; save(); renderApp(); toast('Data demo direset.');
   };
@@ -1768,6 +1921,7 @@ function checkoutSplit(t) {
   var tx = { id: notaId(), ts: Date.now(), cashier: session.user.name, customer: cartMeta.customer,
     lines: JSON.parse(JSON.stringify(cart)), subtotal: t.subtotal, discount: t.discount, tax: t.tax, total: t.total, paid: t.total, method: 'Split', split: cartMeta.split };
   state.txs.unshift(tx); queueTx(tx);
+  audit('Transaksi baru (split)', tx.id + ' · pelanggan ' + (tx.customer || 'Umum') + ' · total ' + C.fmtRp(tx.total) + ' · ' + (cartMeta.split || []).map(function (x) { return x.method + ' ' + C.fmtRp(x.amount); }).join(' + ') + ' · isi: ' + tx.lines.map(function (l) { return l.name + ' ' + C.fmtQty(l.qty) + ' ' + l.unit; }).join(', '));
   var hutangPart = (cartMeta.split || []).filter(function(x){ return x.method === 'Hutang'; }).reduce(function(a,x){ return a + x.amount; }, 0);
   if (hutangPart > 0) {
     var cust = state.customers.filter(function (c) { return c.name === cartMeta.customer; })[0];
@@ -1800,7 +1954,7 @@ function doReturTx(tx) {
   var rtx = { id: 'RET-' + (++state.seq), ts: Date.now(), cashier: session.user.name, customer: tx.customer,
     lines: tx.lines.map(function(l){ var c = JSON.parse(JSON.stringify(l)); c.qty = -c.qty; return c; }),
     subtotal: -tx.subtotal, discount: -tx.discount, tax: -(tx.tax || 0), total: -tx.total, paid: -tx.total, method: 'Retur', note: 'Retur ' + tx.id };
-  state.txs.unshift(rtx); audit('Retur nota', tx.id + ' senilai ' + C.fmtRp(tx.total)); save(); closeModal(); renderApp();
+  state.txs.unshift(rtx); audit('Retur nota', tx.id + ' · pelanggan ' + (tx.customer || 'Umum') + ' · senilai ' + C.fmtRp(tx.total) + ' · isi: ' + tx.lines.map(function (l) { return l.name + ' ' + C.fmtQty(l.qty) + ' ' + l.unit; }).join(', ')); save(); closeModal(); renderApp();
   toast('Retur ' + tx.id + ' tercatat. Stok kembali, refund ' + C.fmtRp(tx.total) + '.');
 }
 function poForm() {
@@ -1833,7 +1987,7 @@ function opnameForm(p) {
   $('#op-save').onclick = function () {
     var counted = parseFloat($('#op-qty').value) || 0, diff = counted - p.stockBase;
     state.opnameLog.unshift({ ts: Date.now(), product: p.name, system: p.stockBase, counted: counted, diff: diff, reason: $('#op-reason').value, by: session.user.name });
-    audit('Penyesuaian stok', p.name + ' selisih ' + diff + ' — ' + $('#op-reason').value);
+    audit('Penyesuaian stok', p.name + ' · selisih ' + (diff > 0 ? '+' : '') + C.fmtQty(diff) + ' · stok sekarang ' + C.stockText(p) + ' — ' + $('#op-reason').value);
     p.stockBase = counted; save(); closeModal(); renderApp();
     toast('Opname ' + p.name + ': selisih ' + (diff > 0 ? '+' : '') + C.fmtQty(diff) + '. Stok sekarang ' + C.stockText(p) + '.');
   };
@@ -1906,9 +2060,19 @@ window.RGCFirestoreSync = function (st) {
           return Object.keys(map).map(function (k) { return map[k]; });
         }
         var before = JSON.stringify([st.products, st.customers]);
-        st.products = mergeById2(st.products, remote.products);
+        st.deletedProdIds = Array.from(new Set([].concat(st.deletedProdIds || [], remote.deletedProdIds || [])));
+        st.products = mergeById2(st.products, remote.products).filter(function (x) { return st.deletedProdIds.indexOf(x.id) < 0; });
         st.deletedCustIds = Array.from(new Set([].concat(st.deletedCustIds || [], remote.deletedCustIds || [])));
         st.customers = mergeById2(st.customers, remote.customers).filter(function (x) { return st.deletedCustIds.indexOf(x.id) < 0; });
+        /* Riwayat update, transaksi, hutang dari perangkat lain digabung
+           sebelum kirim — kiriman perangkat ini tidak boleh menghapusnya. */
+        if (remote.auditLog) {
+          var __amap2 = {};
+          (st.auditLog || []).concat(remote.auditLog).forEach(function (x) { __amap2[x.id || (x.ts + '|' + x.by + '|' + x.action + '|' + x.detail)] = x; });
+          st.auditLog = Object.keys(__amap2).map(function (k) { return __amap2[k]; }).sort(function (a, b) { return b.ts - a.ts; }).slice(0, 500);
+        }
+        if (remote.txs) st.txs = mergeById2(st.txs, remote.txs).filter(function (t) { return t.ts >= Date.now() - 90 * 86400000; }).sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
+        if (remote.debts) st.debts = mergeById2(st.debts, remote.debts);
         if (JSON.stringify([st.products, st.customers]) !== before) {
           try { localStorage.setItem(LS_KEY, JSON.stringify(st)); } catch (e) {}
           window.__custOpts = null;
@@ -1953,7 +2117,8 @@ function pullFirestore() {
         (local || []).forEach(function (x) { if (!map[x.id]) map[x.id] = x; });
         return Object.keys(map).map(function (k) { return map[k]; });
       }
-      state.products = mergeById(state.products, remote.products);
+      state.deletedProdIds = Array.from(new Set([].concat(state.deletedProdIds || [], remote.deletedProdIds || [])));
+      state.products = mergeById(state.products, remote.products).filter(function (x) { return state.deletedProdIds.indexOf(x.id) < 0; });
       state.deletedCustIds = Array.from(new Set([].concat(state.deletedCustIds || [], remote.deletedCustIds || [])));
       state.customers = mergeById(state.customers, remote.customers).filter(function (x) { return state.deletedCustIds.indexOf(x.id) < 0; });
       if (remote.priceHistory) state.priceHistory = remote.priceHistory;
@@ -1964,8 +2129,9 @@ function pullFirestore() {
       if (remote.txs) state.txs = mergeById(state.txs, remote.txs).filter(function (t) { return t.ts >= Date.now() - 90 * 86400000; }).sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
       if (remote.debts) state.debts = mergeById(state.debts, remote.debts);
       if (remote.auditLog) {
-        var __amap = {}; state.auditLog.concat(remote.auditLog).forEach(function (x) { __amap[x.ts + '|' + x.by + '|' + x.action + '|' + x.detail] = x; });
-        state.auditLog = Object.keys(__amap).map(function (k) { return __amap[k]; }).sort(function (a, b) { return b.ts - a.ts; }).slice(0, 200);
+        var __amap = {};
+        state.auditLog.concat(remote.auditLog).forEach(function (x) { __amap[x.id || (x.ts + '|' + x.by + '|' + x.action + '|' + x.detail)] = x; });
+        state.auditLog = Object.keys(__amap).map(function (k) { return __amap[k]; }).sort(function (a, b) { return b.ts - a.ts; }).slice(0, 500);
       }
       if (remote.users) state.users = mergeById(state.users, remote.users);
       if (remote.rolePerms) state.rolePerms = remote.rolePerms;
@@ -2095,13 +2261,11 @@ document.addEventListener('keydown', function (e) {
     return;
   }
 });
+/* Tiap buka aplikasi selalu minta login (keputusan Ryan 28 Des 2026).
+   Sesi tidak dipulihkan otomatis; keranjang draft tetap tersimpan. */
 (function () {
-  try {
-    var sid = localStorage.getItem('rgc-session');
-    var su = sid && state.users.filter(function (x) { return x.id === sid; })[0];
-    if (su) { session = { user: su }; view = 'kasir'; renderApp(); }
-    else renderLogin();
-  } catch (e) { renderLogin(); }
+  try { localStorage.removeItem('rgc-session'); } catch (e) {}
+  renderLogin();
 })();
 /* Data transaksi disimpan maksimal 3 bulan; yang lebih lama dihapus otomatis.
    Nota yang hutangnya belum lunas tetap dipertahankan. */

@@ -99,11 +99,20 @@ app.whenReady().then(() => {
 
   createWindow();
 
-  // Auto-update dari GitHub Release (versi terinstal NSIS; portable dilewati).
-  if (app.isPackaged && !process.env.PORTABLE_EXECUTABLE_DIR) {
-    autoUpdater.allowPrerelease = true;
-    autoUpdater.checkForUpdatesAndNotify().catch(() => {});
-  }
+  // Auto-update tanpa keluar manual: unduh di latar belakang, lalu restart sendiri.
+  try {
+    if (app.isPackaged && !process.env.PORTABLE_EXECUTABLE_DIR) {
+      const { autoUpdater } = require('electron-updater');
+      autoUpdater.allowPrerelease = true;
+      autoUpdater.autoDownload = true;
+      autoUpdater.autoInstallOnAppQuit = true;
+      autoUpdater.on('update-downloaded', () => {
+        setTimeout(() => autoUpdater.quitAndInstall(true, true), 3000);
+      });
+      setTimeout(() => { try { autoUpdater.checkForUpdates().catch(() => {}); } catch (_) {} }, 5000);
+      setInterval(() => { try { autoUpdater.checkForUpdates().catch(() => {}); } catch (_) {} }, 30 * 60 * 1000);
+    }
+  } catch (_) {}
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
