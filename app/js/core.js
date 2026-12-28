@@ -82,7 +82,7 @@
     return lines;
   }
   function escposReceipt(tx, store, widthChars) {
-    var W = widthChars === 48 ? 48 : 32;
+    var W = [32,36,48].indexOf(widthChars) >= 0 ? widthChars : 32;
     function center(s) { return wrapText(s, W).map(function (l) { var pad = Math.floor((W - l.length) / 2); return ' '.repeat(Math.max(0, pad)) + l; }); }
     function row(a, b) { a = String(a); b = String(b); if (a.length + b.length >= W) a = a.slice(0, W - b.length - 1); return a + ' '.repeat(Math.max(1, W - a.length - b.length)) + b; }
     var out = [];
@@ -108,6 +108,7 @@
     out.push(row('Bayar (' + tx.method + ')', fmtRp(tx.paid)));
     if (tx.paid > tx.total) out.push(row('Kembali', fmtRp(tx.paid - tx.total)));
     if (tx.paid < tx.total) out.push(row('Hutang (sisa)', fmtRp(tx.total - tx.paid)));
+    if (store.showLunas && tx.paid >= tx.total) { out.push(''); center('[ LUNAS ]').forEach(function(l){out.push(l);}); }
     out.push('-'.repeat(W));
     center(store.footer || 'Terima kasih').forEach(function (l) { out.push(l); });
     return out.map(function (l) { return l.slice(0, W); }).join('\n');

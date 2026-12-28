@@ -110,6 +110,21 @@ app.whenReady().then(() => {
   });
 });
 
+ipcMain.handle('printer-info', async (event) => {
+  try {
+    const printers = await event.sender.getPrintersAsync();
+    if (!printers || !printers.length) return null;
+    const cocok = printers.find((p) => /pos-?58|micro|epson|tm-?t8/i.test(p.name || ''));
+    const dipilih = cocok || printers.find((p) => p.isDefault) || null;
+    if (!dipilih) return null;
+    const name = dipilih.name || '';
+    const paper = /80|82|tm-?t8/i.test(name) ? '80' : /58|micro/i.test(name) ? '58' : null;
+    return { name, paper };
+  } catch {
+    return null;
+  }
+});
+
 ipcMain.handle('app-version', () => app.getVersion());
 
 ipcMain.handle('check-update', async () => {
