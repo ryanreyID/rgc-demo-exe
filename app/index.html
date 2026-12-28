@@ -347,6 +347,80 @@ body.kasirlock #cartitems{flex:1;min-height:0;overflow-y:auto}
 
 .receipt{color:#1c2433!important}
 body.dark .receipt{background:#fffdf4!important;color:#1c2433!important}
+/* HP kecil: popup muat layar, tidak ada yang kepotong kanan.
+   Struk 32 karakter diskalakan mengikuti lebar layar. */
+@media(max-width:599px){
+ .modal-wrap{padding:10px}
+ .modal{padding:18px 14px;border-radius:16px;max-width:100%}
+ .modal h3{font-size:19px}
+ .modal .msub{font-size:13.5px}
+ .modal .receipt{font-size:11px;line-height:1.4;padding:10px 8px}
+ .modal .receipt.w58{width:100%}
+ .modal .receipt.w80{width:100%;font-size:9px}
+ .modal-actions{flex-wrap:nowrap}
+ .modal-actions .btn{flex:1;min-width:0;padding:12px 6px;font-size:14px;white-space:normal}
+ .modal label{font-size:14px}
+}
+@media(max-width:380px){
+ .modal .receipt{font-size:10px}
+ .modal .receipt.w80{font-size:8.2px}
+}
+/* ===== HP (<=599px): semua layar rapi, tidak ada kepotong kanan ===== */
+@media(max-width:599px){
+ html,body{overflow-x:hidden}
+ .main{margin-left:0!important;padding:14px 12px 92px;max-width:100%}
+ .sidebar{display:none!important}
+ .bottomnav{display:flex}
+ .topbar{gap:8px;margin-bottom:14px}
+ .topbar h2{font-size:21px}
+ .topbar .sub{font-size:13px}
+ .topbar .btn{padding:10px 12px;font-size:13.5px}
+ .pill{padding:6px 10px;font-size:12px}
+ .card{padding:15px 13px;border-radius:13px}
+ .kpis{grid-template-columns:1fr 1fr;gap:10px}
+ .kpi .val{font-size:19px}
+ .cols2{grid-template-columns:1fr}
+ .tblwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+ .tblwrap table{min-width:560px}
+ table{font-size:13.5px}
+ th,td{padding:9px 8px}
+ .searchbar{gap:8px}
+ .searchbar .grow{min-width:0;flex:1 1 100%}
+ .searchbar .btn{flex:1}
+ .formgrid{grid-template-columns:1fr}
+ .unitrow{grid-template-columns:1fr 1fr}
+ .methods{grid-template-columns:repeat(3,1fr)}
+ .inp{padding:11px 12px;font-size:15px}
+ select.inp{max-width:100%}
+ .btn{min-height:44px}
+ .btn.sm{min-height:38px;padding:8px 10px;font-size:13px}
+ /* kasir HP: cari di atas, keranjang isi layar, tombol bawah nempel */
+ body.kasirlock .main{padding:10px 12px 84px}
+ body.kasirlock .topbar{flex-wrap:wrap}
+ body.kasirlock .topbar .sub{display:none}
+ body.kasirlock .kasir{height:auto!important;flex:1;min-height:0}
+ .cart{padding:13px}
+ .cline b{font-size:14px}
+ .totrow.grand{font-size:18px}
+ /* login HP */
+ #login{grid-template-columns:1fr}
+ .login-brand{padding:26px 20px;gap:18px}
+ .login-brand h1{font-size:27px}
+ .login-brand p{font-size:15px}
+ .feat{display:none}
+ .login-panel{padding:22px 16px 40px}
+ .login-card h2{font-size:22px}
+ /* popup pelanggan / cari: muat layar */
+ #custpop,#searchpop{max-width:calc(100vw - 24px)!important}
+ .modal .formgrid{gap:10px}
+ .modal-actions{gap:8px}
+}
+@media(max-width:380px){
+ .kpis{grid-template-columns:1fr 1fr}
+ .kpi .val{font-size:17px}
+ .topbar h2{font-size:19px}
+ .methods{grid-template-columns:repeat(2,1fr)}
+}
 </style>
 </head>
 <body>
