@@ -820,7 +820,7 @@ function autoPrintReceipt(tx) { window.__custSuppress = Date.now();
   var txt = receiptText(tx);
   if (window.rgcNative && window.rgcNative.printSilent) { printReceipt(txt, tx); toast('Pembayaran berhasil — struk dicetak diam.'); }
   else if (androidPrinter && androidBtAddr) { printReceipt(txt, tx); toast('Pembayaran berhasil — struk langsung dicetak.'); }
-  else if (state.store.printerMethod === 'browser' && !androidPrinter) { $('#printarea').innerHTML = '<pre style="font-family:Consolas,monospace;font-size:12px;white-space:pre-wrap">' + esc(txt) + '</pre>'; window.print(); toast('Pembayaran berhasil — struk dicetak via browser.'); }
+  else if (state.store.printerMethod === 'browser' && !androidPrinter) { applyPrintStyle(); $('#printarea').innerHTML = '<pre style="font-family:Consolas,monospace;font-size:12px;white-space:pre-wrap">' + esc(txt) + '</pre>'; window.print(); toast('Pembayaran berhasil — struk dicetak via browser.'); }
   else if (btChar || usbDev) { printReceipt(txt); toast('Pembayaran berhasil — struk langsung dicetak.'); }
   else { tx.printed = false; save(); toast('Pembayaran berhasil. Printer belum tersambung, struk belum dicetak — ada di Laporan, sambungkan printer di Pengaturan.'); }
   setTimeout(function(){ if (view === 'kasir' && !cart.length && !cartMeta.asked) customerPopup(false); }, 400);
@@ -863,7 +863,7 @@ function showReceipt(tx, justPaid) {
   $('#rcgo').onclick = function () { window.__receiptDone = true; state.heldBills = state.heldBills.filter(function(h){ return h.receiptTxId !== tx.id; }); save();
     if ($('#rc-opt-wa').checked) { var cust = state.customers.filter(function(c){ return c.name === tx.customer; })[0]; var phone = cust && cust.phone ? cust.phone.replace(/[^0-9]/g,'').replace(/^0/,'62') : ''; window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(txt), '_blank'); }
     var ob = $('#rc-opt-browser');
-    if (ob && ob.checked) { $('#printarea').innerHTML = '<pre style="font-family:Consolas,monospace;font-size:12px;white-space:pre-wrap">' + esc(txt) + '</pre>'; window.print(); }
+    if (ob && ob.checked) { applyPrintStyle(); $('#printarea').innerHTML = '<pre style="font-family:Consolas,monospace;font-size:12px;white-space:pre-wrap">' + esc(txt) + '</pre>'; window.print(); }
     if ($('#rc-opt-pdf').checked) downloadReceiptPdf(txt, tx.id);
     if ($('#rc-opt-print').checked) printReceipt(txt, tx);
     if (!$('#rc-opt-wa').checked && !(ob && ob.checked) && !$('#rc-opt-print').checked && !$('#rc-opt-pdf').checked) toast('Pilih dulu mau kirim/cetak lewat mana.');
@@ -1034,11 +1034,21 @@ function printUSB(txt) {
   if (usbDev) go(); else connectUSBPrinter().then(function (ok) { if (ok) go(); });
 }
 /* Cetak sesuai jalur pilihan klien di pengaturan */
+/* Satu aturan cetak HTML untuk semua jalur: 58mm -> lebar aman 44mm,
+   80mm -> 72mm, huruf 9.5px bold hitam pekat. Dipanggil sebelum
+   window.print() di mana pun, biar tidak ada jalur yang memakai
+   aturan lama. */
+function applyPrintStyle() {
+  var pw = state.store.paper === '80' ? 72 : 44;
+  var ps = document.getElementById('printstyle');
+  if (!ps) { ps = document.createElement('style'); ps.id = 'printstyle'; document.head.appendChild(ps); }
+  ps.textContent = '@page{size:' + (state.store.paper || '58') + 'mm auto;margin:0}@media print{#printarea{width:' + pw + 'mm!important;margin:0 auto!important}#printarea pre{font-family:Consolas,monospace;font-size:' + (state.store.paper === '80' ? '11px' : '9.5px') + '!important;font-weight:700!important;color:#000!important;line-height:1.45!important;white-space:pre!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}}';
+}
 function printReceipt(txt, tx) {
   var m = state.store.printerMethod || 'bluetooth';
   if (androidPrinter) { printAndroid(txt); if (tx) { tx.printed = true; save(); } return; }
   if (m === 'usb') return printUSB(txt);
-  if (window.rgcNative && window.rgcNative.printSilent) { var pw2 = state.store.paper === '80' ? 72 : 44; var ps2 = document.getElementById('printstyle'); if (!ps2) { ps2 = document.createElement('style'); ps2.id = 'printstyle'; document.head.appendChild(ps2); } ps2.textContent = '@page{size:' + (state.store.paper || '58') + 'mm auto;margin:0}@media print{#printarea{width:' + pw2 + 'mm!important}#printarea pre{font-size:9.5px!important}}'; $('#printarea').innerHTML = '<pre class="receipt w' + (state.store.paper || '58') + '">' + esc(txt) + '</pre>'; window.rgcNative.printSilent('<html><head><meta charset=utf-8><style>@page{size:'+(state.store.paper||'58')+'mm auto;margin:0}body{margin:0}pre{font-family:Consolas,monospace;font-size:'+(state.store.paper==='80'?'11px':'9.5px')+';font-weight:700;color:#000;line-height:1.45;white-space:pre;width:'+pw2+'mm;margin:0 0 0 2mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body><pre>'+esc(txt)+'</pre></body></html>').then(function (r) { toast(r && r.success ? 'Struk tercetak: ' + r.printer : 'Cetak gagal: ' + (r && r.reason)); }); if (tx) { tx.printed = true; save(); } return; } if (m === 'browser') { var pw = state.store.paper === '80' ? 72 : 44; var ps = document.getElementById('printstyle'); if (!ps) { ps = document.createElement('style'); ps.id = 'printstyle'; document.head.appendChild(ps); } ps.textContent = '@page{size:' + (state.store.paper || '58') + 'mm auto;margin:0}@media print{#printarea{width:' + pw + 'mm!important;margin:0 auto!important}#printarea pre{font-size:' + (state.store.paper === '80' ? '11px' : '9.5px') + '!important;font-weight:700!important;color:#000!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}}'; $('#printarea').innerHTML = '<pre class="receipt ' + (state.store.paper === '80' ? 'w80' : state.store.paper === '60' ? 'w60' : 'w58') + '">' + esc(txt) + '</pre>'; window.print(); return; }
+  if (window.rgcNative && window.rgcNative.printSilent) { var pw2 = state.store.paper === '80' ? 72 : 44; var ps2 = document.getElementById('printstyle'); if (!ps2) { ps2 = document.createElement('style'); ps2.id = 'printstyle'; document.head.appendChild(ps2); } ps2.textContent = '@page{size:' + (state.store.paper || '58') + 'mm auto;margin:0}@media print{#printarea{width:' + pw2 + 'mm!important}#printarea pre{font-size:9.5px!important}}'; $('#printarea').innerHTML = '<pre class="receipt w' + (state.store.paper || '58') + '">' + esc(txt) + '</pre>'; window.rgcNative.printSilent('<html><head><meta charset=utf-8><style>@page{size:'+(state.store.paper||'58')+'mm auto;margin:0}body{margin:0}pre{font-family:Consolas,monospace;font-size:'+(state.store.paper==='80'?'11px':'9.5px')+';font-weight:700;color:#000;line-height:1.45;white-space:pre;width:'+pw2+'mm;margin:0 0 0 2mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body><pre>'+esc(txt)+'</pre></body></html>').then(function (r) { toast(r && r.success ? 'Struk tercetak: ' + r.printer : 'Cetak gagal: ' + (r && r.reason)); }); if (tx) { tx.printed = true; save(); } return; } if (m === 'browser') { applyPrintStyle(); $('#printarea').innerHTML = '<pre class="receipt ' + (state.store.paper === '80' ? 'w80' : state.store.paper === '60' ? 'w60' : 'w58') + '">' + esc(txt) + '</pre>'; window.print(); return; }
   if (m === 'lan') { toast('Printer LAN ' + (state.store.printerIp || '-') + ': browser tidak bisa kirim raw socket ESC/POS. Jalur ini aktif di versi aplikasi Android; untuk web pakai Bluetooth/USB/cetak browser.'); return; }
   return printBluetooth(txt);
 }
