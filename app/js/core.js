@@ -98,7 +98,12 @@
       wrapText(l.name, W).forEach(function (x) { out.push(x); });
       var um = String(l.unit).match(/^(\d+(?:[.,]\d+)?)\s+(.+)$/);
       var qtyText = um ? fmtQty(l.qty * parseFloat(um[1].replace(',', '.'))) + ' ' + um[2] : fmtQty(l.qty) + ' ' + l.unit;
-      out.push(row('  ' + qtyText + ' x ' + fmtRp(l.price), fmtRp(l.price * l.qty)));
+      /* Baris jumlah x harga: bila tidak muat satu baris, jumlah di baris
+         pertama dan harga satuan + total di baris kedua — tidak ada angka
+         yang kepotong (kasus 23 stang x Rp157.000). */
+      var left = '  ' + qtyText + ' x ' + fmtRp(l.price), right = fmtRp(l.price * l.qty);
+      if (left.length + 1 + right.length <= W) out.push(row(left, right));
+      else { out.push('  ' + qtyText); out.push(row('  x ' + fmtRp(l.price), right)); }
     });
     out.push('-'.repeat(W));
     if (store.showSubtotal !== false) out.push(row('Subtotal', fmtRp(tx.subtotal)));

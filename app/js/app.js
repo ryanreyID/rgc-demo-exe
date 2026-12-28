@@ -840,8 +840,11 @@ function showReceipt(tx, justPaid) {
     '<div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:6px">' +
     (window.rgcNative && window.rgcNative.printSilent
       ? '<label style="display:flex;gap:7px;align-items:center;font-weight:700"><input type="checkbox" id="rc-opt-print" checked> Print (printer Windows, tanpa dialog)</label>'
-      : '<label style="display:flex;gap:7px;align-items:center;font-weight:700"><input type="checkbox" id="rc-opt-print"' + (printerConnected() ? ' checked' : '') + '> Print (' + esc(androidPrinter ? ('Bluetooth' + (androidBtName ? ' · ' + androidBtName : '')) : {bluetooth:'Bluetooth BLE',usb:'USB',lan:'LAN/Wi-Fi',browser:'via browser'}[state.store.printerMethod || 'bluetooth']) + ')</label>' +
-        (androidPrinter ? '' : '<label style="display:flex;gap:7px;align-items:center;font-weight:700"><input type="checkbox" id="rc-opt-browser"' + (!printerConnected() ? ' checked' : '') + '> Cetak via browser (PC)</label>')) +
+      : (androidPrinter
+        ? '<label style="display:flex;gap:7px;align-items:center;font-weight:700"><input type="checkbox" id="rc-opt-print" checked> Print (Bluetooth' + (androidBtName ? ' · ' + esc(androidBtName) : '') + ')</label>'
+        : printerConnected()
+          ? '<label style="display:flex;gap:7px;align-items:center;font-weight:700"><input type="checkbox" id="rc-opt-print" checked> Print (Bluetooth)</label>'
+          : '<label style="display:flex;gap:7px;align-items:center;font-weight:700"><input type="checkbox" id="rc-opt-print" checked> Print (via browser)</label>')) +
     '<label style="display:flex;gap:7px;align-items:center;font-weight:700"><input type="checkbox" id="rc-opt-wa"> Kirim WhatsApp</label>' +
     '<label style="display:flex;gap:7px;align-items:center;font-weight:700"><input type="checkbox" id="rc-opt-pdf"> Unduh PDF</label></div>' +
     '<div class="modal-actions">' +
@@ -1035,7 +1038,7 @@ function printReceipt(txt, tx) {
   var m = state.store.printerMethod || 'bluetooth';
   if (androidPrinter) { printAndroid(txt); if (tx) { tx.printed = true; save(); } return; }
   if (m === 'usb') return printUSB(txt);
-  if (window.rgcNative && window.rgcNative.printSilent) { var pw2 = state.store.paper === '80' ? 72 : 44; var ps2 = document.getElementById('printstyle'); if (!ps2) { ps2 = document.createElement('style'); ps2.id = 'printstyle'; document.head.appendChild(ps2); } ps2.textContent = '@page{size:' + (state.store.paper || '58') + 'mm auto;margin:0}@media print{#printarea{width:' + pw2 + 'mm!important}#printarea pre{font-size:9.5px!important}}'; $('#printarea').innerHTML = '<pre class="receipt w' + (state.store.paper || '58') + '">' + esc(txt) + '</pre>'; window.rgcNative.printSilent('<html><head><meta charset=utf-8><style>@page{size:'+(state.store.paper||'58')+'mm auto;margin:0}body{margin:0}pre{font-family:Consolas,monospace;font-size:9px;line-height:1.4;white-space:pre;width:'+pw2+'mm;margin:0}</style></head><body><pre>'+esc(txt)+'</pre></body></html>').then(function (r) { toast(r && r.success ? 'Struk tercetak: ' + r.printer : 'Cetak gagal: ' + (r && r.reason)); }); if (tx) { tx.printed = true; save(); } return; } if (m === 'browser') { var pw = state.store.paper === '80' ? 76 : state.store.paper === '60' ? 54 : 48; var ps = document.getElementById('printstyle'); if (!ps) { ps = document.createElement('style'); ps.id = 'printstyle'; document.head.appendChild(ps); } ps.textContent = '@page{size:' + (state.store.paper || '58') + 'mm auto;margin:0}@media print{#printarea{width:' + pw + 'mm!important}#printarea pre{font-size:' + '9.5px' + '!important}}'; $('#printarea').innerHTML = '<pre class="receipt ' + (state.store.paper === '80' ? 'w80' : state.store.paper === '60' ? 'w60' : 'w58') + '">' + esc(txt) + '</pre>'; window.print(); return; }
+  if (window.rgcNative && window.rgcNative.printSilent) { var pw2 = state.store.paper === '80' ? 72 : 44; var ps2 = document.getElementById('printstyle'); if (!ps2) { ps2 = document.createElement('style'); ps2.id = 'printstyle'; document.head.appendChild(ps2); } ps2.textContent = '@page{size:' + (state.store.paper || '58') + 'mm auto;margin:0}@media print{#printarea{width:' + pw2 + 'mm!important}#printarea pre{font-size:9.5px!important}}'; $('#printarea').innerHTML = '<pre class="receipt w' + (state.store.paper || '58') + '">' + esc(txt) + '</pre>'; window.rgcNative.printSilent('<html><head><meta charset=utf-8><style>@page{size:'+(state.store.paper||'58')+'mm auto;margin:0}body{margin:0}pre{font-family:Consolas,monospace;font-size:'+(state.store.paper==='80'?'11px':'9.5px')+';font-weight:700;color:#000;line-height:1.45;white-space:pre;width:'+pw2+'mm;margin:0 auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body><pre>'+esc(txt)+'</pre></body></html>').then(function (r) { toast(r && r.success ? 'Struk tercetak: ' + r.printer : 'Cetak gagal: ' + (r && r.reason)); }); if (tx) { tx.printed = true; save(); } return; } if (m === 'browser') { var pw = state.store.paper === '80' ? 72 : 44; var ps = document.getElementById('printstyle'); if (!ps) { ps = document.createElement('style'); ps.id = 'printstyle'; document.head.appendChild(ps); } ps.textContent = '@page{size:' + (state.store.paper || '58') + 'mm auto;margin:0}@media print{#printarea{width:' + pw + 'mm!important;margin:0 auto!important}#printarea pre{font-size:' + (state.store.paper === '80' ? '11px' : '9.5px') + '!important;font-weight:700!important;color:#000!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}}'; $('#printarea').innerHTML = '<pre class="receipt ' + (state.store.paper === '80' ? 'w80' : state.store.paper === '60' ? 'w60' : 'w58') + '">' + esc(txt) + '</pre>'; window.print(); return; }
   if (m === 'lan') { toast('Printer LAN ' + (state.store.printerIp || '-') + ': browser tidak bisa kirim raw socket ESC/POS. Jalur ini aktif di versi aplikasi Android; untuk web pakai Bluetooth/USB/cetak browser.'); return; }
   return printBluetooth(txt);
 }
@@ -1711,13 +1714,25 @@ function vRiwayat(){
   }
   $('#main').innerHTML = topbar('Riwayat Update','Siapa mengubah apa, yang diubah apa saja — lama → baru, semua terlihat.','') +
     '<div class="card">' + ((state.auditLog || []).length
-      ? state.auditLog.slice(0, 500).map(function (x) {
-          return '<div style="padding:11px 0;border-bottom:1px solid var(--line)">' +
-            '<b>' + esc(x.action) + '</b>' +
+      ? state.auditLog.slice(0, 500).map(function (x, i) {
+          return '<div style="padding:11px 0;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:flex-start">' +
+            '<div style="flex:1;min-width:0"><b>' + esc(x.action) + '</b>' +
             '<div style="line-height:1.65;margin-top:3px">' + detailHtml(x.detail) + '</div>' +
-            '<span style="color:var(--mut);font-size:13px">' + dateText(x.ts) + ' · oleh ' + esc(x.by) + '</span></div>';
+            '<span style="color:var(--mut);font-size:13px">' + dateText(x.ts) + ' · oleh ' + esc(x.by) + '</span></div>' +
+            '<button class="btn ghost sm" data-riwayat-detail="' + i + '" style="flex:none">Lihat detail</button></div>';
         }).join('')
       : 'Belum ada riwayat.') + '</div>';
+  $$('[data-riwayat-detail]').forEach(function (b) {
+    b.onclick = function () {
+      var x = (state.auditLog || [])[Number(b.dataset.riwayatDetail)];
+      if (!x) return;
+      openModal('<h3>' + esc(x.action) + '</h3>' +
+        '<p class="msub">' + dateText(x.ts) + ' · oleh ' + esc(x.by) + '</p>' +
+        '<div style="line-height:1.8;font-size:15px">' + detailHtml(x.detail) + '</div>' +
+        '<div class="modal-actions"><button class="btn" id="rw-close">Tutup</button></div>');
+      $('#rw-close').onclick = closeModal;
+    };
+  });
 }
 function vShortcut() {
   var sc = scMap();
