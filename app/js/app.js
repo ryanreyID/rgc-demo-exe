@@ -933,10 +933,7 @@ function printUSB(txt) {
 }
 /* Cetak sesuai jalur pilihan klien di pengaturan */
 function printReceipt(txt) {
-  var m = state.store.printerMethod || 'bluetooth';
-  if (m === 'usb') return printUSB(txt);
-  if (m === 'browser') { $('#printarea').innerHTML = '<pre class="receipt ' + (state.store.paper === '80' ? 'w80' : 'w58') + '">' + esc(txt) + '</pre>'; window.print(); return; }
-  if (m === 'lan') { toast('Printer LAN ' + (state.store.printerIp || '-') + ': browser tidak bisa kirim raw socket ESC/POS. Jalur ini aktif di versi aplikasi Android; untuk web pakai Bluetooth/USB/cetak browser.'); return; }
+  if (window.rgcNative && window.rgcNative.printSilent) { window.rgcNative.printSilent('<pre style="font-family:Consolas,monospace;font-size:12px;white-space:pre-wrap;margin:0">' + esc(txt) + '</pre>').then(function (r) { toast(r && r.success ? 'Struk dicetak ke printer Windows.' : 'Cetak gagal: ' + ((r && r.failureReason) || 'periksa printer Windows.')); }).catch(function (e) { toast('Cetak gagal: ' + e.message); }); return; }
   return printBluetooth(txt);
 }
 /* ---------------- scanner: kamera HP, webcam, alat scanner asli ---------------- */
@@ -1586,18 +1583,8 @@ function vPengaturan() {
   '<div class="card" id="set-savebar"><div class="demo-note" style="margin:0">Isi tulisan struk bebas ditambah apa pun. Tapi <b>layout fix per ukuran</b>: 58mm = 32 karakter, 80mm = 48 karakter, garis tepi terkunci dan tidak bisa dicustom. Tulisan yang melebihi lebar otomatis turun ke baris bawah di dalam batas itu.</div>' +
     '<div style="height:16px"></div><button class="btn" id="st-save">Simpan pengaturan</button> ' +
     '<button class="btn ghost" id="st-test">Tes struk</button></div>' +
-  '<div class="card" id="set-printer"><h3>Printer</h3><div class="csub">Bluetooth tanpa dialog, USB, LAN, browser</div><h3 style="font-size:15px">Printer Bluetooth (tanpa dialog)</h3><div class="csub">Jawaban soal persetujuan print Chrome</div>' +
-    '<p style="line-height:1.7;margin-top:0">Kalau cetak lewat <b>window.print()</b>, dialog preview/persetujuan Chrome <b>selalu muncul</b> tiap struk — PWA terinstall pun sama, itu batas keamanan browser.</p>' +
-    '<p style="line-height:1.7">Jalan keluarnya di sini: struk dikirim sebagai <b>ESC/POS langsung lewat Web Bluetooth</b> ke printer thermal BLE. Tidak ada dialog sama sekali, sekali hubungkan lalu cetak terus.</p>' +
-    '<p style="line-height:1.7;color:var(--mut)">Catatan jujur: Web Bluetooth hanya untuk printer <b>BLE</b>. Printer Bluetooth classic/SPP lama tidak bisa diakses Chrome — untuk itu pakai cetak via browser di PC, atau ganti printer BLE. Belum terbukti di printer klien sampai dites perangkat asli.</p>' +
-    '<label class="f">Jalur printer yang dipakai</label><select class="inp" id="st-method" style="width:100%">' +
-    [['bluetooth','Bluetooth BLE — ESC/POS tanpa dialog'],['usb','USB — WebUSB ESC/POS tanpa dialog (PC/Android)'],['lan','LAN / Wi-Fi — IP printer (aktif di aplikasi Android)'],['browser','Cetak via browser — dialog Chrome (fallback PC)']].map(function(o){
-      return '<option value="' + o[0] + '"' + ((s.printerMethod || 'bluetooth') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
-    '<div style="height:10px"></div><label class="f">IP printer LAN (bila jalur LAN)</label><input class="inp" id="st-ip" value="' + esc(s.printerIp || '') + '" placeholder="192.168.1.100">' +
-    '<p style="line-height:1.7;color:var(--mut)">Semua jalur tersedia, klien tinggal pilih. Batas jujur web/PWA: Bluetooth classic/SPP dan LAN raw socket tidak bisa dari browser — dua itu aktif di versi aplikasi Android nanti.</p>' +
-    '<button class="btn" id="st-autodetect">Cari input printer otomatis</button><div id="st-detected" style="margin:12px 0;line-height:1.8"></div>' +
-    '<button class="btn" id="st-bt">' + (btChar ? 'Printer: Tersambung' + (btName ? ' · ' + esc(btName) : '') : 'Printer: Terputus — tap untuk sambungkan') + '</button> ' +
-    '<button class="btn ghost" id="st-usb">' + (usbDev ? 'USB: ' + esc(usbName) : 'Hubungkan printer USB') + '</button>' +
+  '<div class="card" id="set-printer"><h3>Printer</h3><div class="csub">' + (window.rgcNative ? 'Printer Windows' : 'Bluetooth') + '</div>' + (window.rgcNative ? '<button class="btn" id="st-test-win">Tes cetak printer Windows</button>' :
+    '<button class="btn" id="st-bt">' + (btChar ? 'Printer: Tersambung' + (btName ? ' · ' + esc(btName) : '') : 'Printer: Terputus — tap untuk sambungkan') + '</button>') +
     '<div style="height:18px"></div><h3>Data & offline</h3><div class="csub">Aman saat mati listrik / internet putus</div>' +
     '<p style="line-height:1.7;margin-top:0">Data tersimpan di perangkat (localStorage) dan draft keranjang selamat saat refresh/mati listrik. ' +
     (window.RGC_FIREBASE_CONFIG ? 'Sinkron Firestore aktif untuk demo ini.' : 'Mode lokal — belum tersambung Firestore.') + '</p>' +
@@ -1691,7 +1678,7 @@ $('#st-theme').onchange = function () { document.body.classList.toggle('dark', t
   $$('[data-setcat]').forEach(function (b) { b.onclick = function () { showSetCat(b.dataset.setcat); }; });
   showSetCat('set-toko');
   $('#st-save').onclick = function () {
-    state.store = { name: $('#st-name').value.trim() || 'RGC Demo', address: $('#st-addr').value.trim(), headerNote: $('#st-header').value.trim(), footer: $('#st-footer').value.trim(), paper: $('#st-paper').value, printerMethod: $('#st-method').value, printerIp: $('#st-ip').value.trim(), lowStockWarn: $('#st-lowwarn').value === '1', logoOn: $('#st-logo-on').value === '1', logo: logoData, logoRaster: logoRaster, receiptFont: $('#st-font').value, receiptSize: $('#st-fontsize').value, receiptBold: $('#st-bold').value === '1', receiptUnderline: $('#st-underline').value === '1', taxPct: Math.max(0, parseFloat($('#st-tax').value) || 0), theme: $('#st-theme').value, showPromo: $('#st-showpromo').value === '1', showPoints: ($('#st-showpoints') ? $('#st-showpoints').value === '1' : false), showDiskon: $('#st-showdiskon').value === '1', payMethods: $$('[data-payset]').filter(function (c) { return c.checked; }).map(function (c) { return c.dataset.payset; }), showSubtotal: $('#st-subtotal').value === '1', boldLines: $$('[data-boldset]').filter(function (c) { return c.checked; }).map(function (c) { return c.dataset.boldset; }), settingsUpdatedAt: Date.now() };
+    state.store = { name: $('#st-name').value.trim() || 'RGC Demo', address: $('#st-addr').value.trim(), headerNote: $('#st-header').value.trim(), footer: $('#st-footer').value.trim(), paper: $('#st-paper').value, printerMethod: (window.rgcNative ? 'windows' : 'bluetooth'), printerIp: '', lowStockWarn: $('#st-lowwarn').value === '1', logoOn: $('#st-logo-on').value === '1', logo: logoData, logoRaster: logoRaster, receiptFont: $('#st-font').value, receiptSize: $('#st-fontsize').value, receiptBold: $('#st-bold').value === '1', receiptUnderline: $('#st-underline').value === '1', taxPct: Math.max(0, parseFloat($('#st-tax').value) || 0), theme: $('#st-theme').value, showPromo: $('#st-showpromo').value === '1', showPoints: ($('#st-showpoints') ? $('#st-showpoints').value === '1' : false), showDiskon: $('#st-showdiskon').value === '1', payMethods: $$('[data-payset]').filter(function (c) { return c.checked; }).map(function (c) { return c.dataset.payset; }), showSubtotal: $('#st-subtotal').value === '1', boldLines: $$('[data-boldset]').filter(function (c) { return c.checked; }).map(function (c) { return c.dataset.boldset; }), settingsUpdatedAt: Date.now() };
     try { localStorage.setItem('rgc-settings-backup', JSON.stringify(state.store)); } catch (e) {}
     save(); toast('Pengaturan toko tersimpan.');
   };
@@ -1711,27 +1698,7 @@ $('#st-theme').onchange = function () { document.body.classList.toggle('dark', t
       } catch (e) { toast('File backup tidak valid.'); }
     });
   };
-  $('#st-autodetect').onclick = function () {
-    var box = $('#st-detected'); box.innerHTML = 'Mencari perangkat yang pernah terdeteksi…';
-    var jobs = [];
-    if (navigator.bluetooth && navigator.bluetooth.getDevices) jobs.push(navigator.bluetooth.getDevices().then(function (ds) { return ds.map(function (d) { return 'Bluetooth: <b>' + esc(d.name || d.id) + '</b>'; }); }).catch(function(){ return []; }));
-    if (navigator.usb && navigator.usb.getDevices) jobs.push(navigator.usb.getDevices().then(function (ds) { return ds.map(function (d) { return 'USB: <b>' + esc(d.productName || ('Vendor ' + d.vendorId)) + '</b>'; }); }).catch(function(){ return []; }));
-    Promise.all(jobs).then(function (res) {
-      var found = [].concat.apply([], res);
-      box.innerHTML = found.length ? 'Terdeteksi:<br>' + found.join('<br>') + '<br><span style="color:var(--mut)">Tap tombol sambungkan di bawah untuk pairing.</span>'
-        : 'Belum ada printer terdeteksi di browser ini. Nyalakan printer, dekatkan, lalu tap <b>Printer: Terputus — tap untuk sambungkan</b> (Bluetooth) atau <b>Hubungkan printer USB</b>. Printer Bluetooth classic/SPP tidak bisa dipairing dari Chrome — itu batas browser, jalurnya cetak via browser/PC atau aplikasi Android nanti.';
-    });
-  };
-  $('#st-bt').onclick = function () {
-    if (navigator.usb && navigator.usb.getDevices) {
-      navigator.usb.getDevices().then(function (ds) {
-        if (ds.length) { toast('Printer USB terdeteksi: ' + (ds[0].productName || 'USB') + ' — menyambungkan…'); connectUSBPrinter(); }
-        else connectPrinter();
-      }).catch(function () { connectPrinter(); });
-    } else connectPrinter();
-  };
-  $('#st-usb').onclick = connectUSBPrinter;
-  $('#st-reset').onclick = function () {
+  if ($('#st-test-win')) $('#st-test-win').onclick = function () { printReceipt(receiptText({id:'TES', ts:Date.now(), cashier:session.user.name, customer:'', lines:[{name:'Tes cetak printer Windows', unit:'piece', qty:1, price:1000, cost:0}], subtotal:1000, discount:0, total:1000, method:'Tunai', paid:1000, change:0})); }; if ($('#st-bt')) $('#st-bt').onclick = function () { connectPrinter(); }; $('#st-reset').onclick = function () {
     if (!confirm('Reset semua data demo ke contoh awal?')) return;
     state = seed(); cart = []; save(); renderApp(); toast('Data demo direset.');
   };
