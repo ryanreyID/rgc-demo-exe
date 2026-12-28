@@ -22,6 +22,15 @@ function createWindow() {
   });
 
   Menu.setApplicationMenu(null);
+  // Zoom Ctrl +/-/0 (juga Ctrl+scroll bawaan Electron).
+  win.webContents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown' || !(input.control || input.meta)) return;
+    const wc = win.webContents;
+    if (input.key === '+' || input.key === '=') { wc.setZoomLevel(Math.min(wc.getZoomLevel() + 0.5, 3)); event.preventDefault(); }
+    else if (input.key === '-' || input.key === '_') { wc.setZoomLevel(Math.max(wc.getZoomLevel() - 0.5, -3)); event.preventDefault(); }
+    else if (input.key === '0') { wc.setZoomLevel(0); event.preventDefault(); }
+  });
+
   win.loadFile(path.join(__dirname, 'app', 'index.html'));
 
   // Tautan eksternal (mis. WhatsApp) buka di browser bawaan, bukan di jendela app.
