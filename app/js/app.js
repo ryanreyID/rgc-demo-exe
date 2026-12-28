@@ -165,7 +165,7 @@ function renderLogin() {
       '<div><b>Cetak tanpa dialog</b><span>Struk thermal Bluetooth ESC/POS, tanpa persetujuan print Chrome</span></div>' +
       '<div><b>Role karyawan</b><span>Admin, Manager, Kasir — username, shift, dan hak akses terpisah</span></div>' +
     '</div></div>' +
-    '<div class="login-foot">RGC Demo v1.0.6 · RG Studio · creator @ryanreynaldy · Demo presentasi — data contoh, bukan data toko asli</div></div>' +
+    '<div class="login-foot">RGC Demo v1.0.7 · RG Studio · creator @ryanreynaldy · Demo presentasi — data contoh, bukan data toko asli</div></div>' +
   '<div class="login-panel"><div class="login-card">' +
     '<h2>Masuk kasir</h2><p class="sub">Masukkan username dan password karyawan. Setiap penjualan tercatat atas nama karyawan yang bertugas.</p>' +
     '<label class="f">Username</label><input class="inp" id="login-user" placeholder="admin" value="admin" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other">' +
@@ -244,7 +244,7 @@ function renderApp() { var m0 = document.getElementById('main'); if (m0) m0.styl
   var sh = session.shift;
   $('#app').innerHTML =
   '<aside class="sidebar">' +
-    '<div class="logo"><div class="logo-mark">' + icon('M3 4h2l2.4 12.2a1.8 1.8 0 0 0 1.8 1.4h8.9a1.8 1.8 0 0 0 1.8-1.4L21.5 8H6M10 21h.01M18 21h.01') + '</div><div><b>RGC POS</b><small>Demo v1.0.6</small></div></div>' +
+    '<div class="logo"><div class="logo-mark">' + icon('M3 4h2l2.4 12.2a1.8 1.8 0 0 0 1.8 1.4h8.9a1.8 1.8 0 0 0 1.8-1.4L21.5 8H6M10 21h.01M18 21h.01') + '</div><div><b>RGC POS</b><small>Demo v1.0.7</small></div></div>' +
     '<nav class="nav">' + navItems.map(function (n) {
       return '<button data-nav="' + n[0] + '" title="' + n[1] + '" class="' + (view === n[0] ? 'on' : '') + '">' + icon(n[2]) + '<span>' + n[1] + '</span></button>';
     }).join('') + '</nav>' +
@@ -512,7 +512,7 @@ function vKasir() { document.body.classList.add('kasirlock');
       return;
     }
     var code = inp.value.trim();
-    var p = state.products.filter(function (x) { return x.barcode === code; })[0];
+    var p = findByBarcode(code);
     if (p) { inp.value = ''; kasirQuery = ''; $('#searchpop').style.display = 'none'; unitModal(p); }
     else if (/^[0-9]{6,}$/.test(code)) toast('Barcode ' + code + ' belum terdaftar di master barang.');
     else { var m = searchMatches(code); if (m.length) { $('#searchpop').style.display = 'none'; unitModal(m[Math.min(window.__searchSel || 0, m.length - 1)]); } else showSearchPop(); }
@@ -522,7 +522,7 @@ function vKasir() { document.body.classList.add('kasirlock');
     if (pop && e.target !== inp && !pop.contains(e.target)) pop.style.display = 'none';
   });
   $('#btnscan').onclick = function () { openScanner(function (code) {
-    var p = state.products.filter(function (x) { return x.barcode === code; })[0];
+    var p = findByBarcode(code);
     if (p) { closeModal(); unitModal(p); }
     else toast('Barcode ' + code + ' belum terdaftar.');
   }); };
@@ -787,11 +787,24 @@ function downloadReceiptPdf(txt, id) {
   setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
   toast('PDF struk diunduh.');
 }
+/* Cari barang dari barcode hasil scan: samakan angka saja, abaikan nol di depan
+   (scanner sering menambah/mengurangi nol), cocok persis didahulukan. */
+function findByBarcode(code) {
+  var c = String(code || '').trim();
+  var exact = state.products.filter(function (x) { return x.barcode === c; })[0];
+  if (exact) return exact;
+  var digits = c.replace(/[^0-9]/g, '').replace(/^0+/, '');
+  if (!digits) return null;
+  return state.products.filter(function (x) {
+    return String(x.barcode || '').replace(/[^0-9]/g, '').replace(/^0+/, '') === digits;
+  })[0] || null;
+}
 function autoPrintReceipt(tx) { window.__custSuppress = Date.now();
   if (window.__saveOnly) { window.__saveOnly = false; tx.printed = false; save(); toast('Transaksi tersimpan — struk belum dicetak, ada di Laporan.'); setTimeout(function(){ if (view === 'kasir' && !cart.length && !cartMeta.asked) customerPopup(false); }, 400); return; }
   tx.printed = true; save();
   var txt = receiptText(tx);
-  if (state.store.printerMethod === 'browser') { $('#printarea').innerHTML = '<pre style="font-family:Consolas,monospace;font-size:12px;white-space:pre-wrap">' + esc(txt) + '</pre>'; window.print(); toast('Pembayaran berhasil — struk dicetak via browser.'); }
+  if (window.rgcNative && window.rgcNative.printSilent) { printReceipt(txt, tx); toast('Pembayaran berhasil — struk dicetak diam.'); }
+  else if (state.store.printerMethod === 'browser') { $('#printarea').innerHTML = '<pre style="font-family:Consolas,monospace;font-size:12px;white-space:pre-wrap">' + esc(txt) + '</pre>'; window.print(); toast('Pembayaran berhasil — struk dicetak via browser.'); }
   else if (btChar || usbDev) { printReceipt(txt); toast('Pembayaran berhasil — struk langsung dicetak.'); }
   else { tx.printed = false; save(); toast('Pembayaran berhasil. Printer belum tersambung, struk belum dicetak — ada di Laporan, sambungkan printer di Pengaturan.'); }
   setTimeout(function(){ if (view === 'kasir' && !cart.length && !cartMeta.asked) customerPopup(false); }, 400);
@@ -997,13 +1010,13 @@ document.addEventListener('keydown', function (e) {
   var tag = (e.target && e.target.tagName) || '';
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
   var now = Date.now();
-  if (now - wedgeLast > 60) wedgeBuf = '';
+  if (now - wedgeLast > 120) wedgeBuf = '';
   wedgeLast = now;
   if (e.key === 'Enter') {
     if (wedgeBuf.length >= 6) {
       var code = wedgeBuf; wedgeBuf = '';
-      var p = state.products.filter(function (x) { return x.barcode === code; })[0];
-      if (p) { addToCart(p, C.sortedUnits(p)[0]); }
+      var p = findByBarcode(code);
+      if (p) { unitModal(p); }
       else toast('Barcode scanner tidak dikenal: ' + code);
     }
     return;
@@ -1478,7 +1491,7 @@ function vLaporan() {
         return tr([esc(n), x.n, C.fmtRp(x.total)]); }).join('')) +
       '<h3>Per metode bayar</h3>' + tbl(['Metode','Total'], rows(byMethod, function(x){ return x; }).map(function(n){
         return tr([n, C.fmtRp(byMethod[n])]); }).join('')) +
-      '<p style="color:#64748f;font-size:12px">RGC Demo v1.0.6 · RG Studio · creator @ryanreynaldy</p></div>';
+      '<p style="color:#64748f;font-size:12px">RGC Demo v1.0.7 · RG Studio · creator @ryanreynaldy</p></div>';
     window.print();
   };
   $('#lapexport').onclick = function () {
@@ -1581,7 +1594,7 @@ function vPengaturan() {
   '<div class="card" id="set-savebar"><div class="demo-note" style="margin:0">Isi tulisan struk bebas ditambah apa pun. Tapi <b>layout fix per ukuran</b>: 58mm = 32 karakter, 80mm = 48 karakter, garis tepi terkunci dan tidak bisa dicustom. Tulisan yang melebihi lebar otomatis turun ke baris bawah di dalam batas itu.</div>' +
     '<div style="height:16px"></div>' +
     '<button class="btn ghost" id="st-test">Tes struk</button></div>' +
-  '<div class="card" id="set-versi"><h3>Versi & Pembaruan</h3><div class="csub">RGC Demo <span id="st-version">v1.0.6</span></div><button class="btn" id="st-checkupdate">Cek pembaruan</button> <span id="st-updatemsg" style="color:var(--mut)"></span></div>' +
+  '<div class="card" id="set-versi"><h3>Versi & Pembaruan</h3><div class="csub">RGC Demo <span id="st-version">v1.0.7</span></div><button class="btn" id="st-checkupdate">Cek pembaruan</button> <span id="st-updatemsg" style="color:var(--mut)"></span></div>' +
   '<div class="card" id="set-printer"><h3>Printer</h3><div class="csub">' + (window.rgcNative ? 'Aplikasi Windows: cetak diam ke printer Windows (POS-58 / Epson), tanpa pairing, tanpa dialog.' : 'HP/tablet: printer Bluetooth langsung tanpa dialog.') + ' Kertas ' + (s.paper || '58') + 'mm.</div>' +
     (window.rgcNative ? '<p style="line-height:1.7;margin-top:0"><b>Printer Windows terdeteksi otomatis saat cetak.</b> Pastikan POS-58/Epson terpasang di Windows.</p><button class="btn" id="st-test2">Tes cetak</button><input type="hidden" id="st-method" value="browser"><input type="hidden" id="st-ip" value="' + esc(s.printerIp || '') + '">' :
     '<p style="line-height:1.7;margin-top:0"><b>Status: ' + (btChar ? 'Tersambung · ' + esc(btName) : 'Terputus') + '</b></p>' +
@@ -1641,7 +1654,7 @@ function vPengaturan() {
     try { localStorage.setItem('rgc-settings-backup', JSON.stringify(state.store)); } catch (e) {}
     save(); }
   $$('#main input, #main select, #main textarea').forEach(function(el){ el.addEventListener('change', saveSettings); el.addEventListener('input', saveSettings); });
-  if (window.rgcNative && window.rgcNative.appVersion) window.rgcNative.appVersion().then(function(v){ var e=$('#st-version'); if(e) e.textContent='v'+v; }); var __cu=$('#st-checkupdate'); if(__cu) __cu.onclick=function(){ var m=$('#st-updatemsg'); if(window.rgcNative && window.rgcNative.checkUpdate){ m.textContent='Mengecek…'; window.rgcNative.checkUpdate().then(function(r){ m.textContent = r.error ? 'Gagal cek: '+r.error : (r.update && r.update!==r.version ? 'Ada versi baru v'+r.update+' — mengunduh otomatis, tutup-buka aplikasi untuk memasang.' : 'Sudah versi terbaru v'+r.version+'.'); }); } else m.textContent='Web selalu versi terbaru — refresh halaman.'; };
+  if (window.rgcNative && window.rgcNative.appVersion) window.rgcNative.appVersion().then(function(v){ var e=$('#st-version'); if(e) e.textContent='v'+v; }); var __cu=$('#st-checkupdate'); if(__cu) __cu.onclick=function(){ var m=$('#st-updatemsg'); if(window.rgcNative && window.rgcNative.checkUpdate){ m.textContent='Mengecek…'; window.rgcNative.checkUpdate().then(function(r){ var ver=(r&&r.version)||($('#st-version')?$('#st-version').textContent.replace(/^v/,''):''); m.textContent = (r&&r.error) ? 'Gagal cek: '+r.error : (r&&r.update&&r.update!==ver ? 'Ada versi baru v'+r.update+' — mengunduh otomatis, tutup-buka aplikasi untuk memasang.' : 'Sudah versi terbaru v'+ver+'.'); }).catch(function(){ m.textContent='Gagal cek pembaruan.'; }); } else m.textContent='Web selalu versi terbaru — refresh halaman.'; };
   var __t2 = $('#st-test2'); if (__t2) __t2.onclick = function () { $('#st-test').click(); };
   $('#st-test').onclick = function () {
     showReceipt(state.txs[0] || { id: 'TES', ts: Date.now(), cashier: session.user.name, customer: '', lines: [{ name: 'Tes cetak', unit: 'piece', qty: 1, price: 1000, cost: 0 }], subtotal: 1000, discount: 0, total: 1000, paid: 1000, method: 'Tunai' });
@@ -1847,6 +1860,24 @@ window.RGCFirestoreSync = function (st) {
     if (doc && doc.fields && doc.fields.stateJson) {
       try { var remote = JSON.parse(doc.fields.stateJson.stringValue);
         if ((remote.dataVersion || 0) > (st.dataVersion || 0)) { pullFirestore(); return; }
+        /* Gabung dulu sebelum kirim: pelanggan/barang baru dari perangkat lain
+           tidak boleh tertimpa kiriman perangkat ini (last-write-wins). */
+        function mergeById2(local, rem) {
+          var map = {}; (rem || []).forEach(function (x) { map[x.id] = x; });
+          (local || []).forEach(function (x) { map[x.id] = x; });
+          return Object.keys(map).map(function (k) { return map[k]; });
+        }
+        var before = JSON.stringify([st.products, st.customers]);
+        st.products = mergeById2(st.products, remote.products);
+        st.deletedCustIds = Array.from(new Set([].concat(st.deletedCustIds || [], remote.deletedCustIds || [])));
+        st.customers = mergeById2(st.customers, remote.customers).filter(function (x) { return st.deletedCustIds.indexOf(x.id) < 0; });
+        if (JSON.stringify([st.products, st.customers]) !== before) {
+          try { localStorage.setItem(LS_KEY, JSON.stringify(st)); } catch (e) {}
+          window.__custOpts = null;
+          if (session && view === 'pelanggan') renderApp();
+          if (session && view === 'barang') renderBarangRows();
+          var ci2 = document.getElementById('cust-name'); if (ci2) ci2.dispatchEvent(new Event('input'));
+        }
       } catch (e) {}
     }
     return fetch(url, { method: 'PATCH', headers: { 'Content-Type': 'application/json' },
