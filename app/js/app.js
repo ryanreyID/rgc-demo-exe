@@ -165,7 +165,7 @@ function renderLogin() {
       '<div><b>Cetak tanpa dialog</b><span>Struk thermal Bluetooth ESC/POS, tanpa persetujuan print Chrome</span></div>' +
       '<div><b>Role karyawan</b><span>Admin, Manager, Kasir — username, shift, dan hak akses terpisah</span></div>' +
     '</div></div>' +
-    '<div class="login-foot">RGC Demo v1.0.9 · RG Studio · creator @ryanreynaldy · Demo presentasi — data contoh, bukan data toko asli</div></div>' +
+    '<div class="login-foot">RGC Demo v1.0.10 · RG Studio · creator @ryanreynaldy · Demo presentasi — data contoh, bukan data toko asli</div></div>' +
   '<div class="login-panel"><div class="login-card">' +
     '<h2>Masuk kasir</h2><p class="sub">Masukkan username dan password karyawan. Setiap penjualan tercatat atas nama karyawan yang bertugas.</p>' +
     '<label class="f">Username</label><input class="inp" id="login-user" placeholder="admin" value="admin" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other">' +
@@ -244,7 +244,7 @@ function renderApp() { var m0 = document.getElementById('main'); if (m0) m0.styl
   var sh = session.shift;
   $('#app').innerHTML =
   '<aside class="sidebar">' +
-    '<div class="logo"><div class="logo-mark">' + icon('M3 4h2l2.4 12.2a1.8 1.8 0 0 0 1.8 1.4h8.9a1.8 1.8 0 0 0 1.8-1.4L21.5 8H6M10 21h.01M18 21h.01') + '</div><div><b>RGC POS</b><small>Demo v1.0.9</small></div></div>' +
+    '<div class="logo"><div class="logo-mark">' + icon('M3 4h2l2.4 12.2a1.8 1.8 0 0 0 1.8 1.4h8.9a1.8 1.8 0 0 0 1.8-1.4L21.5 8H6M10 21h.01M18 21h.01') + '</div><div><b>RGC POS</b><small>Demo v1.0.10</small></div></div>' +
     '<nav class="nav">' + navItems.map(function (n) {
       return '<button data-nav="' + n[0] + '" title="' + n[1] + '" class="' + (view === n[0] ? 'on' : '') + '">' + icon(n[2]) + '<span>' + n[1] + '</span></button>';
     }).join('') + '</nav>' +
@@ -1038,7 +1038,7 @@ function printReceipt(txt, tx) {
   var m = state.store.printerMethod || 'bluetooth';
   if (androidPrinter) { printAndroid(txt); if (tx) { tx.printed = true; save(); } return; }
   if (m === 'usb') return printUSB(txt);
-  if (window.rgcNative && window.rgcNative.printSilent) { var pw2 = state.store.paper === '80' ? 72 : 44; var ps2 = document.getElementById('printstyle'); if (!ps2) { ps2 = document.createElement('style'); ps2.id = 'printstyle'; document.head.appendChild(ps2); } ps2.textContent = '@page{size:' + (state.store.paper || '58') + 'mm auto;margin:0}@media print{#printarea{width:' + pw2 + 'mm!important}#printarea pre{font-size:9.5px!important}}'; $('#printarea').innerHTML = '<pre class="receipt w' + (state.store.paper || '58') + '">' + esc(txt) + '</pre>'; window.rgcNative.printSilent('<html><head><meta charset=utf-8><style>@page{size:'+(state.store.paper||'58')+'mm auto;margin:0}body{margin:0}pre{font-family:Consolas,monospace;font-size:'+(state.store.paper==='80'?'11px':'9.5px')+';font-weight:700;color:#000;line-height:1.45;white-space:pre;width:'+pw2+'mm;margin:0 auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body><pre>'+esc(txt)+'</pre></body></html>').then(function (r) { toast(r && r.success ? 'Struk tercetak: ' + r.printer : 'Cetak gagal: ' + (r && r.reason)); }); if (tx) { tx.printed = true; save(); } return; } if (m === 'browser') { var pw = state.store.paper === '80' ? 72 : 44; var ps = document.getElementById('printstyle'); if (!ps) { ps = document.createElement('style'); ps.id = 'printstyle'; document.head.appendChild(ps); } ps.textContent = '@page{size:' + (state.store.paper || '58') + 'mm auto;margin:0}@media print{#printarea{width:' + pw + 'mm!important;margin:0 auto!important}#printarea pre{font-size:' + (state.store.paper === '80' ? '11px' : '9.5px') + '!important;font-weight:700!important;color:#000!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}}'; $('#printarea').innerHTML = '<pre class="receipt ' + (state.store.paper === '80' ? 'w80' : state.store.paper === '60' ? 'w60' : 'w58') + '">' + esc(txt) + '</pre>'; window.print(); return; }
+  if (window.rgcNative && window.rgcNative.printSilent) { var pw2 = state.store.paper === '80' ? 72 : 44; var ps2 = document.getElementById('printstyle'); if (!ps2) { ps2 = document.createElement('style'); ps2.id = 'printstyle'; document.head.appendChild(ps2); } ps2.textContent = '@page{size:' + (state.store.paper || '58') + 'mm auto;margin:0}@media print{#printarea{width:' + pw2 + 'mm!important}#printarea pre{font-size:9.5px!important}}'; $('#printarea').innerHTML = '<pre class="receipt w' + (state.store.paper || '58') + '">' + esc(txt) + '</pre>'; window.rgcNative.printSilent('<html><head><meta charset=utf-8><style>@page{size:'+(state.store.paper||'58')+'mm auto;margin:0}body{margin:0}pre{font-family:Consolas,monospace;font-size:'+(state.store.paper==='80'?'11px':'9.5px')+';font-weight:700;color:#000;line-height:1.45;white-space:pre;width:'+pw2+'mm;margin:0 0 0 2mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body><pre>'+esc(txt)+'</pre></body></html>').then(function (r) { toast(r && r.success ? 'Struk tercetak: ' + r.printer : 'Cetak gagal: ' + (r && r.reason)); }); if (tx) { tx.printed = true; save(); } return; } if (m === 'browser') { var pw = state.store.paper === '80' ? 72 : 44; var ps = document.getElementById('printstyle'); if (!ps) { ps = document.createElement('style'); ps.id = 'printstyle'; document.head.appendChild(ps); } ps.textContent = '@page{size:' + (state.store.paper || '58') + 'mm auto;margin:0}@media print{#printarea{width:' + pw + 'mm!important;margin:0 auto!important}#printarea pre{font-size:' + (state.store.paper === '80' ? '11px' : '9.5px') + '!important;font-weight:700!important;color:#000!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}}'; $('#printarea').innerHTML = '<pre class="receipt ' + (state.store.paper === '80' ? 'w80' : state.store.paper === '60' ? 'w60' : 'w58') + '">' + esc(txt) + '</pre>'; window.print(); return; }
   if (m === 'lan') { toast('Printer LAN ' + (state.store.printerIp || '-') + ': browser tidak bisa kirim raw socket ESC/POS. Jalur ini aktif di versi aplikasi Android; untuk web pakai Bluetooth/USB/cetak browser.'); return; }
   return printBluetooth(txt);
 }
@@ -1643,7 +1643,7 @@ function vLaporan() {
         return tr([esc(n), x.n, C.fmtRp(x.total)]); }).join('')) +
       '<h3>Per metode bayar</h3>' + tbl(['Metode','Total'], rows(byMethod, function(x){ return x; }).map(function(n){
         return tr([n, C.fmtRp(byMethod[n])]); }).join('')) +
-      '<p style="color:#64748f;font-size:12px">RGC Demo v1.0.9 · RG Studio · creator @ryanreynaldy</p></div>';
+      '<p style="color:#64748f;font-size:12px">RGC Demo v1.0.10 · RG Studio · creator @ryanreynaldy</p></div>';
     window.print();
   };
   $('#lapexport').onclick = function () {
@@ -1785,7 +1785,7 @@ function vPengaturan() {
   '<div class="card" id="set-savebar"><div class="demo-note" style="margin:0">Isi tulisan struk bebas ditambah apa pun. Tapi <b>layout fix per ukuran</b>: 58mm = 32 karakter, 80mm = 48 karakter, garis tepi terkunci dan tidak bisa dicustom. Tulisan yang melebihi lebar otomatis turun ke baris bawah di dalam batas itu.</div>' +
     '<div style="height:16px"></div>' +
     '<button class="btn ghost" id="st-test">Tes struk</button></div>' +
-  '<div class="card" id="set-versi"><h3>Versi & Pembaruan</h3><div class="csub">RGC Demo <span id="st-version">v1.0.9</span></div><button class="btn" id="st-checkupdate">Cek pembaruan</button> <span id="st-updatemsg" style="color:var(--mut)"></span></div>' +
+  '<div class="card" id="set-versi"><h3>Versi & Pembaruan</h3><div class="csub">RGC Demo <span id="st-version">v1.0.10</span></div><button class="btn" id="st-checkupdate">Cek pembaruan</button> <span id="st-updatemsg" style="color:var(--mut)"></span></div>' +
   '<div class="card" id="set-printer"><h3>Printer</h3><div class="csub">' + (window.rgcNative ? 'Aplikasi Windows: cetak diam ke printer Windows (POS-58 / Epson), tanpa pairing, tanpa dialog.' : androidPrinter ? 'Aplikasi Android: printer Bluetooth langsung (classic/SPP + BLE), tanpa dialog. Pasangkan printer dulu di Pengaturan Bluetooth HP/tablet.' : 'HP/tablet: printer Bluetooth langsung tanpa dialog.') + ' Kertas ' + (s.paper || '58') + 'mm.</div>' +
     (window.rgcNative ? '<p style="line-height:1.7;margin-top:0"><b>Printer Windows terdeteksi otomatis saat cetak.</b> Pastikan POS-58/Epson terpasang di Windows.</p><button class="btn" id="st-test2">Tes cetak</button><input type="hidden" id="st-method" value="browser"><input type="hidden" id="st-ip" value="' + esc(s.printerIp || '') + '">' :
     '<p style="line-height:1.7;margin-top:0"><b>Status: ' + esc(printerStatusText().replace('Printer: ', '')) + '</b></p>' +
