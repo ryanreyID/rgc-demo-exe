@@ -44,7 +44,7 @@
     "dist:win": "electron-builder --win nsis portable --x64 --publish never",
     "start": "electron ."
   },
-  "version": "1.0.3",
+  "version": "1.0.4",
   "dependencies": {
     "electron-updater": "^6.3.9"
   }

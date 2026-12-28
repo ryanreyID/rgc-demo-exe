@@ -793,7 +793,7 @@ function autoPrintReceipt(tx) {
   tx.printed = true; save();
   var txt = receiptText(tx);
   if (window.rgcNative && window.rgcNative.printSilent) {
-    window.rgcNative.printSilent('<pre style="font-family:Consolas,monospace;font-size:12px;white-space:pre-wrap;margin:0">' + esc(txt) + '</pre>').then(function (result) {
+    window.rgcNative.printSilent('<!doctype html><html><head><meta charset="utf-8"><style>@page{size:58mm auto;margin:0}html,body{margin:0;padding:0}</style></head><body><pre style="font-family:Consolas,monospace;font-size:12px;white-space:pre-wrap;margin:0">' + esc(txt) + '</pre></body></html>').then(function (result) {
       toast(result && result.success ? 'Pembayaran berhasil. Struk dicetak diam ke ' + (result.printer || 'printer default') + '.' : 'Cetak diam gagal: ' + ((result && result.failureReason) || 'printer tidak ditemukan') + '. Cetak ulang dari Laporan.');
     }).catch(function (error) { toast('Cetak diam gagal: ' + error.message + '. Cetak ulang dari Laporan.'); });
   } else if (state.store.printerMethod === 'browser') { $('#printarea').innerHTML = '<pre style="font-family:Consolas,monospace;font-size:12px;white-space:pre-wrap">' + esc(txt) + '</pre>'; window.print(); toast('Pembayaran berhasil — struk dicetak via browser.'); }
@@ -933,7 +933,7 @@ function printUSB(txt) {
 }
 /* Cetak sesuai jalur pilihan klien di pengaturan */
 function printReceipt(txt) {
-  if (window.rgcNative && window.rgcNative.printSilent) { window.rgcNative.printSilent('<pre style="font-family:Consolas,monospace;font-size:12px;white-space:pre-wrap;margin:0">' + esc(txt) + '</pre>').then(function (r) { toast(r && r.success ? 'Struk dicetak ke printer Windows.' : 'Cetak gagal: ' + ((r && r.failureReason) || 'periksa printer Windows.')); }).catch(function (e) { toast('Cetak gagal: ' + e.message); }); return; }
+  if (window.rgcNative && window.rgcNative.printSilent) { window.rgcNative.printSilent('<!doctype html><html><head><meta charset="utf-8"><style>@page{size:58mm auto;margin:0}html,body{margin:0;padding:0}</style></head><body><pre style="font-family:Consolas,monospace;font-size:12px;white-space:pre-wrap;margin:0">' + esc(txt) + '</pre></body></html>').then(function (r) { toast(r && r.success ? 'Struk dicetak ke printer Windows.' : 'Cetak gagal: ' + ((r && r.failureReason) || 'periksa printer Windows.')); }).catch(function (e) { toast('Cetak gagal: ' + e.message); }); return; }
   return printBluetooth(txt);
 }
 /* ---------------- scanner: kamera HP, webcam, alat scanner asli ---------------- */
@@ -1583,7 +1583,7 @@ function vPengaturan() {
   '<div class="card" id="set-savebar"><div class="demo-note" style="margin:0">Isi tulisan struk bebas ditambah apa pun. Tapi <b>layout fix per ukuran</b>: 58mm = 32 karakter, 80mm = 48 karakter, garis tepi terkunci dan tidak bisa dicustom. Tulisan yang melebihi lebar otomatis turun ke baris bawah di dalam batas itu.</div>' +
     '<div style="height:16px"></div><button class="btn" id="st-save">Simpan pengaturan</button> ' +
     '<button class="btn ghost" id="st-test">Tes struk</button></div>' +
-  '<div class="card" id="set-printer"><h3>Printer</h3><div class="csub">' + (window.rgcNative ? 'Printer Windows' : 'Bluetooth') + '</div>' + (window.rgcNative ? '<button class="btn" id="st-test-win">Tes cetak printer Windows</button>' :
+  '<div class="card" id="set-printer"><h3>Printer</h3><div class="csub">' + (window.rgcNative ? 'Printer Windows (cetak diam) · Versi 1.0.4' : 'Bluetooth') + '</div>' + (window.rgcNative ? '<button class="btn" id="st-test-win">Tes cetak printer Windows</button>' :
     '<button class="btn" id="st-bt">' + (btChar ? 'Printer: Tersambung' + (btName ? ' · ' + esc(btName) : '') : 'Printer: Terputus — tap untuk sambungkan') + '</button>') +
     '<div style="height:18px"></div><h3>Data & offline</h3><div class="csub">Aman saat mati listrik / internet putus</div>' +
     '<p style="line-height:1.7;margin-top:0">Data tersimpan di perangkat (localStorage) dan draft keranjang selamat saat refresh/mati listrik. ' +

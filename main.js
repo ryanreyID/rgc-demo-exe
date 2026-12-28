@@ -50,7 +50,7 @@ ipcMain.handle('print-silent', async (event, html) => {
         {
           silent: true,
           deviceName: target ? target.name : undefined,
-          printBackground: true,
+          printBackground: true, pageSize: { width: 58000, height: 297000 },
           margins: { marginType: 'none' },
         },
         (success, failureReason) => {
