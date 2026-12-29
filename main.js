@@ -1,4 +1,4 @@
-// RGC Demo — Electron portable (Windows x64)
+// RGC POS beta 2.0.0 — Electron (Windows x64)
 // RG Studio · creator @ryanreynaldy
 const { app, BrowserWindow, Menu, shell, session, ipcMain } = require('electron');
 const path = require('path');
@@ -9,7 +9,7 @@ function createWindow() {
     height: 800,
     minWidth: 900,
     minHeight: 600,
-    title: 'RGC Demo — Web POS',
+    title: 'RGC POS — Web POS Toko Sembako & Grosir beta 2.0.0',
     backgroundColor: '#0b1220',
     autoHideMenuBar: true,
     webPreferences: {
@@ -88,7 +88,7 @@ ipcMain.handle('print-raw', async (event, base64, paper) => {
       "$h=[IntPtr]::Zero",
       "if(-not [RgcRaw]::OpenPrinter($env:RGC_PRINTER,[ref]$h,[IntPtr]::Zero)){throw \"OpenPrinter gagal: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())\"}",
       "try{",
-      " $di=New-Object RgcRaw+DOCINFO; $di.pDocName='RGC Demo struk'; $di.pDataType='RAW'",
+      " $di=New-Object RgcRaw+DOCINFO; $di.pDocName='RGC POS struk'; $di.pDataType='RAW'",
       " if(-not [RgcRaw]::StartDocPrinter($h,1,[ref]$di)){throw \"StartDocPrinter gagal: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())\"}",
       " [void][RgcRaw]::StartPagePrinter($h)",
       " $bytes=[IO.File]::ReadAllBytes($env:RGC_FILE); $w=0",
@@ -140,7 +140,7 @@ app.whenReady().then(() => {
       if (!win) return;
       const persen = Math.max(0, Math.min(100, Math.round(pr.percent || 0)));
       try { win.setProgressBar(persen / 100); } catch (e) {}
-      try { win.setTitle('RGC Demo — mengunduh pembaruan ' + persen + '%'); } catch (e) {}
+      try { win.setTitle('RGC POS — mengunduh pembaruan ' + persen + '%'); } catch (e) {}
     });
     autoUpdater.on('update-downloaded', (info) => {
       const winBar = BrowserWindow.getAllWindows()[0];
@@ -151,7 +151,7 @@ app.whenReady().then(() => {
       const win = BrowserWindow.getAllWindows()[0];
       dialog.showMessageBox(win, {
         type: 'info',
-        title: 'Pembaruan RGC Demo',
+        title: 'Pembaruan RGC POS beta 2.0.0',
         message: 'Versi baru ' + (info && info.version ? info.version : '') + ' sudah terunduh.',
         detail: 'Update sekarang? Aplikasi akan restart sebentar. Pilih Nanti kalau lagi transaksi — update tetap terpasang saat aplikasi ditutup.',
         buttons: ['Update sekarang', 'Nanti'],

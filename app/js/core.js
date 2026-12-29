@@ -1,4 +1,4 @@
-/* RGC Demo — core logic (multi-unit stock, cart, debt). RG Studio, creator @ryanreynaldy. */
+/* RGC POS beta 2.0.0 — core logic (multi-unit stock, cart, debt). RG Studio, creator @ryanreynaldy. */
 (function (root) {
   'use strict';
   function fmtRp(n) {
@@ -86,7 +86,7 @@
     function center(s) { return wrapText(s, W).map(function (l) { var pad = Math.floor((W - l.length) / 2); return ' '.repeat(Math.max(0, pad)) + l; }); }
     function row(a, b) { a = String(a); b = String(b); if (a.length + b.length >= W) a = a.slice(0, W - b.length - 1); return a + ' '.repeat(Math.max(1, W - a.length - b.length)) + b; }
     var out = [];
-    center(store.name || 'RGC Demo').forEach(function (l) { out.push(l); });
+    center(store.name === 'RGC Demo' ? 'RGC POS' : (store.name || 'RGC POS')).forEach(function (l) { out.push(l); });
     if (store.address) center(store.address).forEach(function (l) { out.push(l); });
     if (store.headerNote) center(store.headerNote).forEach(function (l) { out.push(l); });
     out.push('-'.repeat(W));

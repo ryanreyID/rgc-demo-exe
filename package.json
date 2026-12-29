@@ -10,13 +10,13 @@
     ],
     "nsis": {
       "allowToChangeInstallationDirectory": true,
-      "artifactName": "RGC-Demo-${version}-setup.exe",
+      "artifactName": "RGC-POS-beta-2.0.0-setup.exe",
       "oneClick": false
     },
     "portable": {
-      "artifactName": "RGC-Demo-${version}-portable.exe"
+      "artifactName": "RGC-POS-beta-2.0.0-portable.exe"
     },
-    "productName": "RGC-Demo",
+    "productName": "RGC POS",
     "win": {
       "target": [
         "nsis",
@@ -31,7 +31,7 @@
       }
     ]
   },
-  "description": "RGC Demo \u2014 POS Toko Sembako & Grosir (Windows portable). RG Studio @ryanreynaldy",
+  "description": "RGC POS beta 2.0.0 \u2014 Web POS Toko Sembako & Grosir (Windows). RG Studio @ryanreynaldy",
   "devDependencies": {
     "electron": "^33.2.1",
     "electron-builder": "^25.1.8"
@@ -39,12 +39,12 @@
   "license": "UNLICENSED",
   "main": "main.js",
   "name": "rgc-demo",
-  "productName": "RGC-Demo",
+  "productName": "RGC POS",
   "scripts": {
     "dist:win": "electron-builder --win nsis portable --x64 --publish never",
     "start": "electron ."
   },
-  "version": "1.0.14",
+  "version": "2.0.0-beta",
   "dependencies": {
     "electron-updater": "^6.3.9"
   }

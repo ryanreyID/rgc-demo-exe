@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>RGC Demo v1.0.14 — Web POS Toko Sembako & Grosir</title>
-<meta name="description" content="RGC Demo: web POS profesional dengan stok multi-satuan, scanner barcode, role karyawan, buku hutang, laporan, dan cetak struk Bluetooth tanpa dialog. RG Studio @ryanreynaldy">
+<title>RGC POS — Web POS Toko Sembako & Grosir beta 2.0.0</title>
+<meta name="description" content="RGC POS beta 2.0.0: web POS profesional dengan stok multi-satuan, scanner barcode, role karyawan, buku hutang, laporan, dan cetak struk Bluetooth tanpa dialog. RG Studio @ryanreynaldy">
 <meta name="theme-color" content="#0b1220">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -67,8 +67,9 @@ a{color:var(--blue)}
 .btn.sm{padding:8px 13px;font-size:13.5px;border-radius:10px}
 .btn.block{width:100%}
 .sckey{font:600 11px/1.5 ui-monospace,Consolas,monospace;background:rgba(127,140,160,.18);border:1px solid rgba(127,140,160,.45);border-bottom-width:2px;border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:1px;white-space:nowrap}
-body.side-min .sckey{display:none}
-@media(max-width:700px){.sckey{display:none}}
+/* 2.0.0: label shortcut hanya PC/EXE (JS tidak merender di HP/tablet);
+   sidebar mini TIDAK menyembunyikan label di tombol aksi. */
+@media(pointer:coarse) and (hover:none){.sckey{display:none!important}}
 .main{margin-left:248px;padding:26px 30px 60px;max-width:1440px}
 .topbar{display:flex;align-items:center;gap:16px;margin-bottom:22px;flex-wrap:wrap}
 .topbar h2{margin:0;font-size:27px;letter-spacing:-.4px}
@@ -511,7 +512,7 @@ body.dark .prod{background:#182439;color:var(--txt)}
 #btnpay,#btnclearcart,#btnholdbill,#btndelcustomer,#btnscan,#btnrefresh{display:flex;align-items:center;justify-content:space-between;gap:8px}
 #btnpay .sckey,#btnclearcart .sckey,#btnholdbill .sckey,#btndelcustomer .sckey,#btnscan .sckey,#btnrefresh .sckey{margin-left:auto;flex:none}
 .searchbar .grow .searchkey{position:absolute;right:12px;top:50%;transform:translateY(-50%);margin:0;pointer-events:none;z-index:2}
-@media(max-width:700px){.searchbar .grow .searchkey{display:none}#kasirsearch{padding-right:15px!important}}
+@media(pointer:coarse) and (hover:none){.searchbar .grow .searchkey{display:none!important}#kasirsearch{padding-right:15px!important}}
 
 /* 1.0.12 kasir sempit: cari tidak terjepit, tombol bawah tidak kepotong */
 @media(max-width:900px){
@@ -575,6 +576,102 @@ body.dark .bookline{background:#182439}
  .bookline>div{flex:1 1 42%!important;width:auto!important}
  .bookline>div:first-child{flex:1 1 100%!important}
  .bookrow{gap:9px}
+}
+
+/* 2.0.0: baris terpilih hasil cari Kasir WAJIB sangat kelihatan
+   (keluhan Ryan 29 Des: "ini masih kurang kelihatan yg kita pilih").
+   Sebab lama: paintSearchSel memberi latar inline #e6f4f1, tapi CSS tema
+   gelap body.dark #searchpop button{background:#16202f!important}
+   menimpanya, jadi di tema gelap pilihan nyaris tidak terlihat. */
+#searchpop button[data-searchprod]{position:relative}
+#searchpop button[data-searchprod] .selmark{display:none;flex:none;align-items:center;gap:6px}
+#searchpop button[data-searchprod] .selmark .arrow{font-size:17px;line-height:1}
+#searchpop button[data-searchprod] .selmark .enterkey{font-size:11px;font-weight:800;letter-spacing:.02em;border:1.5px solid currentColor;border-radius:6px;padding:2px 7px;white-space:nowrap}
+#searchpop button[data-searchprod].sel{background:#0b7a55!important;color:#fff!important;box-shadow:inset 8px 0 0 #f59e0b,inset 0 0 0 3px #064e3b}
+#searchpop button[data-searchprod].sel small{color:rgba(255,255,255,.88)!important}
+#searchpop button[data-searchprod].sel .selmark{display:inline-flex;color:#fff}
+#searchpop button[data-searchprod]:hover:not(.sel){background:#e6f4f1!important}
+body.dark #searchpop button[data-searchprod].sel{background:#0b7a55!important;color:#fff!important;box-shadow:inset 8px 0 0 #fbbf24,inset 0 0 0 3px #2ee6a8}
+body.dark #searchpop button[data-searchprod]:hover:not(.sel){background:#1d2f47!important}
+@media(max-width:599px){#searchpop button[data-searchprod] .selmark .enterkey{display:none}}
+/* Nota Pembelian: daftar cari + sorotan sama persis Kasir (Ryan 29 Des) */
+.bl-pop button[data-blprod]{position:relative}
+.bl-pop button[data-blprod] .selmark{display:none;flex:none;align-items:center;gap:6px}
+.bl-pop button[data-blprod] .selmark .arrow{font-size:17px;line-height:1}
+.bl-pop button[data-blprod] .selmark .enterkey{font-size:11px;font-weight:800;letter-spacing:.02em;border:1.5px solid currentColor;border-radius:6px;padding:2px 7px;white-space:nowrap}
+.bl-pop button[data-blprod].sel{background:#0b7a55!important;color:#fff!important;box-shadow:inset 8px 0 0 #f59e0b,inset 0 0 0 3px #064e3b}
+.bl-pop button[data-blprod].sel small{color:rgba(255,255,255,.88)!important}
+.bl-pop button[data-blprod].sel .selmark{display:inline-flex;color:#fff}
+.bl-pop button[data-blprod]:hover:not(.sel){background:#e6f4f1!important}
+body.dark .bl-pop{background:#16202f!important;border-color:var(--line)!important}
+body.dark .bl-pop button[data-blprod]{background:#16202f!important;color:var(--txt);border-bottom-color:var(--line)!important}
+body.dark .bl-pop button[data-blprod].sel{background:#0b7a55!important;color:#fff!important;box-shadow:inset 8px 0 0 #fbbf24,inset 0 0 0 3px #2ee6a8}
+body.dark .bl-pop button[data-blprod]:hover:not(.sel){background:#1d2f47!important}
+@media(max-width:599px){.bl-pop button[data-blprod] .selmark .enterkey{display:none}}
+/* 2.0.0: daftar rapat (Ryan 29 Des screenshot HP: tombol Edit/Hapus
+   besar di bawah tiap barang makan tempat, daftar terlihat sedikit).
+   Tombol aksi kecil di kanan baris yang sama, bukan baris sendiri. */
+.btn.sm.rowbtn{min-height:38px;padding:7px 11px;font-size:13px;border-radius:9px}
+.row-actions{display:flex;gap:6px;flex-wrap:wrap;flex:none}
+.dupwarn{padding:12px 16px}
+.dupwarn summary{cursor:pointer;list-style-position:outside}
+.barang-table td,.compact-table td{padding:8px 10px}
+.barang-table .b-act,.compact-table .row-act{white-space:nowrap;text-align:right}
+.barang-table .b-act .rowbtn+.rowbtn,.compact-table .row-act .rowbtn+.rowbtn{margin-left:6px}
+.compact-table .row-act-wrap{white-space:nowrap}
+.compact-table .row-act-wrap .rowbtn{margin:2px 4px 2px 0}
+.bookrow{padding:9px 0;gap:8px 12px}
+.bookrow>div:first-child{min-width:0!important}
+@media(max-width:900px){
+ .card:has(>.tblwrap>.barang-table),.card:has(.compact-table){padding:8px 14px}
+ .barang-table tbody tr{position:relative;padding:9px 0}
+ .barang-table td{padding:2px 0}
+ .barang-table td.b-name{font-size:15.5px;padding-right:142px;line-height:1.3}
+ .barang-table td.b-units{margin-top:3px;line-height:1.9}
+ .barang-table td.b-units .tag{padding:2px 8px;font-size:11.5px}
+ .barang-table td.b-stock{margin-top:1px;font-size:13px}
+ .barang-table td.b-stock .tag{padding:2px 8px;font-size:11.5px}
+ .barang-table td.b-act{position:absolute;top:8px;right:0;width:auto;padding:0;white-space:nowrap}
+ .barang-table td.b-act .rowbtn{min-width:60px;min-height:38px;padding:7px 9px}
+ .tblwrap:has(.compact-table){overflow:visible}
+ .compact-table{min-width:0!important}
+ .compact-table tr:first-child{display:none}
+ .compact-table,.compact-table tbody,.compact-table tr,.compact-table td{display:block;width:100%}
+ .compact-table tbody tr{position:relative;padding:9px 0;border-bottom:1px solid var(--line)}
+ .compact-table tbody tr:last-child{border-bottom:0}
+ .compact-table td{border:0;padding:2px 0}
+ .compact-table td:first-child{font-size:15.5px;padding-right:150px;line-height:1.3}
+ .compact-table td.row-act{position:absolute;top:8px;right:0;width:auto;padding:0;white-space:nowrap}
+ .compact-table td.row-act .rowbtn{min-height:38px;padding:7px 9px}
+ .compact-table td.row-act-wrap{padding-top:6px;white-space:normal}
+ .bookrow{gap:6px 10px;padding:8px 0}
+ .bookrow>div:first-child{flex:1 1 190px}
+}
+@media(max-width:420px){
+ .barang-table td.b-name{padding-right:132px}
+ .barang-table td.b-act .rowbtn{min-width:56px;padding:7px 7px}
+ .compact-table td:first-child{padding-right:138px}
+}
+@media(max-width:900px){
+ .topbar{gap:8px}
+ .topbar .btn{min-height:38px;padding:8px 12px;font-size:13px}
+ .barang-table td.b-name{padding-right:0}
+ .barang-table .b-head{padding-right:142px;line-height:1.3}
+ .barang-table .b-meta{font-size:11.5px!important;margin-top:1px}
+ .barang-table td.b-units,.barang-table td.b-stock{display:inline;line-height:2}
+ .barang-table td.b-stock{margin-left:2px}
+ .bookrow>div:first-child{flex:1 1 100%}
+ .bookrow .row-actions{margin-left:auto}
+}
+@media(max-height:540px){
+ .topbar .sub{display:none}
+ .dupwarn{padding:8px 12px;margin-bottom:8px!important}
+ .searchbar{margin-bottom:8px}
+}
+@media(max-width:900px){
+ .bookrow>div:first-child{flex:1 1 100%!important}
+ .kpis{gap:10px}.kpi{padding:12px}.kpi .val{font-size:20px;margin:4px 0 2px}
+ .barang-table td.b-units,.barang-table td.b-stock{line-height:1.75}
 }
 </style>
 </head>

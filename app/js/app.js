@@ -1,12 +1,12 @@
-/* RGC Demo — Web POS toko sembako & grosir
-   Versi: 1.0.14 (29 Des 2026) — status printer Windows/USB jujur di Kasir & Pengaturan
+/* RGC POS beta 2.0.0 — Web POS toko sembako & grosir
+   Versi: beta 2.0.0 (29 Des 2026) — hutang wajib nama pelanggan; label shortcut hanya PC/EXE
    Lisensi: RG Studio, creator @ryanreynaldy
    Struktur: js/core.js = logika murni (konversi stok, keranjang, hutang, struk ESC/POS) + test-core.js
              js/app.js  = UI + state (localStorage) + semua layar
              index.html = CSS + shell. Tanpa build step: buka lewat server statis / Firebase Hosting.
    Ryan akan ikut coding dari PC — jaga kode tetap rapi dan berlabel bagian. */
-/* RGC Demo — Web POS. RG Studio, creator @ryanreynaldy.
-   Demo untuk presentasi ke klien; data demo terpisah, bukan data klien asli. */
+/* RGC POS beta 2.0.0 — Web POS. RG Studio, creator @ryanreynaldy.
+   Web POS toko sembako & grosir. */
 (function () {
 'use strict';
 var C = window.RGCCore;
@@ -43,10 +43,31 @@ function keepTx(t, debts) {
   if (t.ts >= Date.now() - 90 * 86400000) return true;
   return (debts || state.debts || []).some(function (d) { return C.debtRemaining(d) > 0 && String(d.note || '').split(' ')[0] === t.id; });
 }
-/* Label shortcut di kanan tombol fungsi, baca setting per perangkat. */
-function scLabel(key, cls) { var v = (typeof scMap === 'function') ? scMap()[key] : ''; return v ? ' <kbd class="sckey' + (cls ? ' ' + cls : '') + '">' + esc(v) + '</kbd>' : ''; }
+/* Shortcut hanya PC/EXE (Ryan 29 Des 2026): HP/tablet tidak perlu
+   shortcut. Bedakan dari jenis perangkat, bukan lebar layar — tablet
+   landscape lebar tetap bukan PC. EXE = jembatan rgcNative; APK =
+   Capacitor; web HP/tablet = UA mobile / iPad / pointer kasar tanpa
+   hover; web PC = desktop + pointer halus. */
+function isPcShortcutDevice() {
+  if (window.rgcNative) return true;
+  if (window.Capacitor) return false;
+  var ua = navigator.userAgent || '';
+  if (/Android|iPhone|iPad|iPod|Mobile|Tablet|Silk|Kindle/i.test(ua)) return false;
+  if (/Macintosh/i.test(ua) && (navigator.maxTouchPoints || 0) > 1) return false; /* iPad mode desktop */
+  if (navigator.userAgentData && navigator.userAgentData.mobile) return false;
+  var fine = window.matchMedia && window.matchMedia('(pointer: fine)').matches;
+  var hover = window.matchMedia && window.matchMedia('(hover: hover)').matches;
+  return !!(fine && hover);
+}
+/* Label shortcut di kanan tombol fungsi, baca setting per perangkat.
+   Hanya tampil di PC/EXE, termasuk saat sidebar mini. */
+function scLabel(key, cls) { if (!isPcShortcutDevice()) return ''; var v = (typeof scMap === 'function') ? scMap()[key] : ''; return v ? ' <kbd class="sckey' + (cls ? ' ' + cls : '') + '">' + esc(v) + '</kbd>' : ''; }
+/* Hutang wajib nama pelanggan (Ryan): Umum/kosong tidak boleh hutang,
+   di semua jalur. Nama manual yang diketik & dipilih tetap sah. */
+function namaHutangSah(nama) { var n = String(nama == null ? (typeof cartMeta !== 'undefined' ? cartMeta.customer : '') : nama).trim(); return (n && n.toLowerCase() !== 'umum') ? n : ''; }
+function tolakHutangTanpaNama() { toast('Hutang wajib atas nama pelanggan. Pilih atau ketik nama pelanggan dulu — Umum tidak bisa hutang.'); return false; }
 
-/* ---------------- seed data demo ---------------- */
+/* ---------------- seed data awal ---------------- */
 function seed() {
   var now = Date.now(), day = 86400000;
   var products = [
@@ -101,7 +122,7 @@ function seed() {
   });
   txs.sort(function (a, b) { return b.ts - a.ts; });
   return {
-    v: 1, store: { name: 'RGC Demo', address: 'Bangilan, Tuban', footer: 'Terima kasih sudah belanja\nBarang yang sudah dibeli tidak dapat ditukar', headerNote: 'Sembako & kebutuhan harian', paper: '58', taxPct: 0 },
+    v: 1, store: { name: 'RGC POS', address: 'Bangilan, Tuban', footer: 'Terima kasih sudah belanja\nBarang yang sudah dibeli tidak dapat ditukar', headerNote: 'Sembako & kebutuhan harian', paper: '58', taxPct: 0 },
     users: users, products: products, customers: customers, txs: txs,
     debts: [], /* hutang contoh lama dibersihkan 1.0.11 */
     priceHistory: [
@@ -130,7 +151,31 @@ if (state.store.showPromo == null) state.store.showPromo = false;
 if (state.store.showPoints == null) state.store.showPoints = false;
 if (state.store.showDiskon == null) state.store.showDiskon = false;
 if (!state.store.payMethods) state.store.payMethods = ['Tunai'];
+/* Fitur on/off (Ryan 29 Des 2026): satu tempat di Pengaturan → Fitur
+   On/Off khusus Admin. Default ON, kecuali yang memang default mati
+   sebelumnya (poin/promo/diskon/peringatan stok/kotak LUNAS, dan
+   Split/Hutang mengikuti metode bayar yang sudah dipilih toko). */
+function featureDefaults(store) {
+  var pm = (store && store.payMethods) || ['Tunai'];
+  return { kas: true, nota: true, poin: !!(store && store.showPoints),
+    promo: !!(store && store.showPromo), diskon: !!(store && store.showDiskon),
+    split: pm.indexOf('Split') >= 0, hutang: pm.indexOf('Hutang') >= 0,
+    scanKamera: true, fotoBarang: true,
+    peringatanStok: !!(store && store.lowStockWarn),
+    kotakLunas: !!(store && store.showLunas), backupBulanan: true };
+}
+function ensureFeatures(store) {
+  store = store || state.store;
+  var d = featureDefaults(store);
+  if (!store.features || typeof store.features !== 'object') store.features = {};
+  Object.keys(d).forEach(function (k) { if (store.features[k] == null) store.features[k] = d[k]; });
+  return store.features;
+}
+function feat(k) { return !!ensureFeatures(state.store)[k]; }
+ensureFeatures(state.store);
+if (!state.cashOffPeriods) state.cashOffPeriods = [];
 try { var __sb = JSON.parse(localStorage.getItem('rgc-settings-backup') || 'null'); if (__sb && (__sb.settingsUpdatedAt || 0) > ((state.store && state.store.settingsUpdatedAt) || 0)) state.store = __sb; } catch (e) {}
+ensureFeatures(state.store);
 if (!state.store.boldLines) state.store.boldLines = ['Subtotal','TOTAL','Bayar','Kembali','Hutang'];
 state.products.forEach(function(p){
   if (p.trackStock == null) p.trackStock = true;
@@ -143,7 +188,7 @@ var session = null; /* {user, shift} */
 var view = 'dashboard';
 var cart = state.cartDraft || [];
 var cartMeta = { customer: '', asked: false, discount: 0, discountPct: 0, method: 'Tunai', paid: '' };
-function cartCalc() { var base = C.cartTotals(cart, 0); var disc = Math.min(base.subtotal, (cartMeta.discount || 0) + Math.round(base.subtotal * (cartMeta.discountPct || 0) / 100)); var tax = Math.round((base.subtotal - disc) * (state.store.taxPct || 0) / 100); return { subtotal: base.subtotal, discount: disc, tax: tax, total: base.subtotal - disc + tax, cost: base.cost }; }
+function cartCalc() { var base = C.cartTotals(cart, 0); var disc = Math.min(base.subtotal, (feat('diskon') ? (cartMeta.discount || 0) : 0) + (feat('promo') ? Math.round(base.subtotal * (cartMeta.discountPct || 0) / 100) : 0)); var tax = Math.round((base.subtotal - disc) * (state.store.taxPct || 0) / 100); return { subtotal: base.subtotal, discount: disc, tax: tax, total: base.subtotal - disc + tax, cost: base.cost }; }
 var kasirQuery = '', barangQuery = '', laporanRange = '7', laporanDate = '', kasirCat = '';
 var pengaturanCat = 'set-toko', pembukuanRange = '30', kasRange = '30', pembukuanTab = 'nota';
 var btChar = null, btName = '';
@@ -153,7 +198,8 @@ var usbDev = null, usbName = '', usbIface = 0, usbEndpoint = 1;
    _upd terbesar, jadi edit lokal yang belum ter-push tidak ditimpa pull
    dan perangkat diam tidak menimpa edit terbaru. lastSeen dikecualikan
    dari cap supaya heartbeat tidak mengalahkan edit password/role. */
-var __objHash = {};
+var __objHash = {}, __lastStamp = 0;
+function stampNow(o) { var t = Math.max(Date.now(), (o && o._upd || 0) + 1, __lastStamp + 1); __lastStamp = t; return t; }
 var SYNC_COLS = ['products','customers','txs','debts','users','heldBills','cashOuts','purchases','cashEntries','purchaseOrders','suppliers','shifts'];
 function objHash(o) { var c = {}; Object.keys(o || {}).forEach(function (k) { if (k !== '_upd' && k !== 'lastSeen') c[k] = o[k]; }); return JSON.stringify(c); }
 function stampDirty(baseline) {
@@ -161,8 +207,14 @@ function stampDirty(baseline) {
     (state[col] || []).forEach(function (o) {
       if (!o || !o.id) return;
       var key = col + ':' + o.id, h = objHash(o);
-      if (__objHash[key] == null) { __objHash[key] = h; return; }
-      if (__objHash[key] !== h) { if (!baseline) o._upd = Date.now(); __objHash[key] = objHash(o); }
+      if (__objHash[key] == null) {
+        /* Objek BARU lokal (tambah barang/pelanggan) wajib dicap juga.
+           Dulu di sini hanya baseline tanpa cap, jadi barang baru tidak
+           punya _upd dan kalah dari salinan lama perangkat lain. */
+        if (!baseline && !o._upd) o._upd = stampNow(o);
+        __objHash[key] = objHash(o); return;
+      }
+      if (__objHash[key] !== h) { if (!baseline) o._upd = stampNow(o); __objHash[key] = objHash(o); }
     });
   });
 }
@@ -170,8 +222,11 @@ function refreshObjHash() { __objHash = {}; stampDirty(true); }
 function save() {
   state.cartDraft = cart; state.updatedAt = Date.now();
   stampDirty(false);
-  try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) { toast('Penyimpanan penuh — export CSV lalu bersihkan data lama.'); }
+  var okLokal = true;
+  try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) { okLokal = false; toast('Penyimpanan penuh — data BELUM tersimpan. Export CSV lalu bersihkan data lama.'); }
+  if (typeof syncGen !== 'undefined') syncGen++;
   queueSync();
+  return okLokal;
 }
 function toast(msg) { var t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(function () { t.classList.remove('show'); }, 3400); }
 function can(perm) {
@@ -179,7 +234,8 @@ function can(perm) {
   var role = session.user.role;
   /* Pembukuan + Kas di dalamnya: Admin saja (Ryan 29 Des 2026).
      Harga modal & foto nota ikut terkunci; hak role tidak bisa membukanya. */
-  if (perm === 'pembukuan' || perm === 'kas') return role === 'Admin';
+  if (perm === 'pembukuan') return role === 'Admin' && (feat('nota') || feat('kas'));
+  if (perm === 'kas') return role === 'Admin' && feat('kas');
   var def = { dashboard:1, kasir:1, barang:1, barangEdit:1, hargaEdit:1, pelanggan:1, hutang:1, pembukuan:1, kas:1, laporan:1, karyawan:1, pengaturan:1, shortcut:1, riwayat:1, diskonBesar:1 };
   var rp = (state.rolePerms || {})[role];
   if (rp && rp[perm] != null) return !!rp[perm];
@@ -187,16 +243,19 @@ function can(perm) {
   return (map[perm] || []).indexOf(role) >= 0;
 }
 var NAV = [
-  ['dashboard', 'Dashboard', 'M4 13h6V4H4v9zm10 7h6v-9h-6v9zM4 20h6v-5H4v5zm10-14v3h6V4h-6v2z'],
-  ['kasir', 'Kasir', 'M3 5h18v3H3zM5 10h14l-1.5 9h-11zM9 21h6'],
-  ['barang', 'Barang & Stok', 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8'],
-  ['pelanggan', 'Pelanggan', 'M16 19a4 4 0 1 0-8 0M12 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z'],
-  ['hutang', 'Buku Hutang', 'M6 3h13v18H6zM9 8h7M9 12h7M9 16h4'],
-  ['pembukuan', 'Pembukuan', 'M6 2h9l5 5v15H6zM14 2v6h6M9 13h6M9 17h6'],
-  ['laporan', 'Laporan', 'M4 20V10M10 20V4M16 20v-8M22 20H2'],
-  ['karyawan', 'Karyawan & Role', 'M8 19a3.5 3.5 0 1 0 0-7M9 11a3 3 0 1 0 0-6M16 12a3.5 3.5 0 0 1 3.5 3.5M17 5a3 3 0 0 1 0 6'],
-  ['pengaturan', 'Pengaturan', 'M7 8V3h10v5M7 17H4V8h16v9h-3M7 14h10v7H7z'],
-  ['riwayat', 'Riwayat Update', 'M12 8v5l3 2M21 12a9 9 0 1 1-3-6.7M21 3v5h-5']
+  /* Ikon menu identik & mudah dibedakan (Ryan 29 Des): Pembukuan
+     kalkulator, Laporan grafik naik, Buku Hutang buku+koin, Pengaturan
+     roda gigi (BUKAN printer; printer hanya untuk printer). */
+  ['dashboard', 'Dashboard', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'],
+  ['kasir', 'Kasir', 'M3 4h2l2.4 12.2a1.8 1.8 0 0 0 1.8 1.4h8.9a1.8 1.8 0 0 0 1.8-1.4L21.5 8H6M10 21h.01M18 21h.01'],
+  ['barang', 'Barang & Stok', 'M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5zM3.5 7.5 12 12l8.5-4.5M12 12v9M7.8 5.2l8.5 4.5'],
+  ['pelanggan', 'Pelanggan', 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5a7.5 7.5 0 0 1 15 0'],
+  ['hutang', 'Buku Hutang', 'M5 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5zM5 3v18M8.5 7.5h5M8.5 11h3.5M17.2 20.7a4.3 4.3 0 1 0 0-8.6 4.3 4.3 0 0 0 0 8.6zM17.2 14.2v4.6M15.7 15.4h2.2a1.1 1.1 0 0 1 0 2.2h-1.4'],
+  ['pembukuan', 'Pembukuan', 'M6 2.5h12V21H6zM8.8 6h6.4v3.2H8.8zM9 13h.01M12 13h.01M15 13h.01M9 16.5h.01M12 16.5h.01M15 16.5h.01'],
+  ['laporan', 'Laporan', 'M3 3v18h18M7 17v-5M11.5 17V8M16 17v-8M20 17V6M6.5 10.5 11 7l3.5 2.5L19 5M16.8 5H19v2.2'],
+  ['karyawan', 'Karyawan & Role', 'M9 11a3.6 3.6 0 1 0 0-7.2 3.6 3.6 0 0 0 0 7.2zM2.8 20a6.2 6.2 0 0 1 12.4 0M16.5 4.6a3.6 3.6 0 0 1 0 6.6M18.8 14.2a6.2 6.2 0 0 1 2.4 5.8'],
+  ['pengaturan', 'Pengaturan', 'M19 10.3 19.1 11 21.2 10.7v2.6L19.1 13 19 13.7 18.2 15.7l-.4.6 1.6 1.3-1.8 1.8-1.3-1.6-.6.4-2 .8-.1.7h-2.6L11 19.1l-.7-.1-2-.8-.6-.4-1.3 1.6-1.8-1.8 1.6-1.3-.4-.6L5 13.7 4.9 13 2.8 13.3v-2.6L4.9 11 5 10.3l.8-2 .4-.6-1.6-1.3 1.8-1.8 1.3 1.6.6-.4 2-.8.1-.7h2.6l.1.7 2 .8.6.4 1.3-1.6 1.8 1.8-1.6 1.3.4.6zM12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z'],
+  ['riwayat', 'Riwayat Update', 'M3.5 12a8.5 8.5 0 1 1 2.5 6M3.5 12H8M3.5 12V7.5M12 7.5V12l3.2 2']
 ];
 function icon(path) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="' + path + '"/></svg>'; }
 function initials(name) { return name.replace(/\(.*\)/, '').trim().split(/\s+/).slice(0, 2).map(function (w) { return w[0]; }).join('').toUpperCase(); }
@@ -208,7 +267,7 @@ function renderLogin() {
   if (!loginPick) loginPick = state.users[0].id;
   $('#login').innerHTML =
   '<div class="login-brand"><div>' +
-    '<div class="logo"><div class="logo-mark">' + icon('M3 4h2l2.4 12.2a1.8 1.8 0 0 0 1.8 1.4h8.9a1.8 1.8 0 0 0 1.8-1.4L21.5 8H6M10 21h.01M18 21h.01') + '</div><div><b>RGC POS</b><small>Demo · Web POS Toko Sembako &amp; Grosir</small></div></div>' +
+    '<div class="logo"><div class="logo-mark">' + icon('M3 4h2l2.4 12.2a1.8 1.8 0 0 0 1.8 1.4h8.9a1.8 1.8 0 0 0 1.8-1.4L21.5 8H6M10 21h.01M18 21h.01') + '</div><div><b>RGC POS</b><small>Web POS Toko Sembako &amp; Grosir beta 2.0.0</small></div></div>' +
     '<div style="height:44px"></div><h1>Kasir cepat.<br>Stok <em>multi-satuan</em><br>selalu klop.</h1>' +
     '<p>Jual rokok per piece, bungkus, press, sampai tubal — gula per kilo atau karung — stok berkurang otomatis sesuai konversi, tampil dalam semua satuan.</p>' +
     '<div style="height:26px"></div><div class="feat">' +
@@ -217,13 +276,13 @@ function renderLogin() {
       '<div><b>Cetak tanpa dialog</b><span>Struk thermal Bluetooth ESC/POS, tanpa persetujuan print Chrome</span></div>' +
       '<div><b>Role karyawan</b><span>Admin, Manager, Kasir — username, shift, dan hak akses terpisah</span></div>' +
     '</div></div>' +
-    '<div class="login-foot">RGC Demo v1.0.14 · RG Studio · creator @ryanreynaldy · Demo presentasi — data contoh, bukan data toko asli</div></div>' +
+    '<div class="login-foot">RGC POS beta 2.0.0 · RG Studio · creator @ryanreynaldy</div></div>' +
   '<div class="login-panel"><div class="login-card">' +
     '<h2>Masuk kasir</h2><p class="sub">Masukkan username dan password karyawan. Setiap penjualan tercatat atas nama karyawan yang bertugas.</p>' +
     '<label class="f">Username</label><input class="inp" id="login-user" placeholder="admin" value="admin" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other">' +
     '<div style="height:12px"></div><label class="f">Password</label><input class="inp" id="login-pass" type="password" placeholder="admin" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other">' +
     '<div style="height:16px"></div><button class="btn block" id="login-go" style="padding:15px;font-size:16px">Masuk</button>' +
-    '<div style="height:16px"></div><div class="demo-note"><b>Akun demo — klik untuk isi:</b><br>' +
+    '<div style="height:16px"></div><div class="demo-note"><b>Akun masuk — klik untuk isi:</b><br>' +
       state.users.map(function(u){ return '<button data-demo-login="' + esc(u.username) + '" style="background:none;border:0;color:inherit;font:inherit;cursor:pointer;padding:2px 0;text-decoration:underline">' + esc(u.role) + ': ' + esc(u.username) + ' / ' + esc(u.password) + '</button>'; }).join('<br>') +
       '<br>Password & PIN 6 angka, bisa diganti Admin di menu Karyawan &amp; Role. Daftar ini dimatikan saat dipakai beneran.</div>' +
   '</div></div>';
@@ -300,13 +359,13 @@ function renderApp() { var m0 = document.getElementById('main'); if (m0) m0.styl
   $('#login').style.display = 'none'; $('#app').style.display = 'block';
   var navItems = NAV.filter(function (n) { return n[0] === 'pengaturan' ? (can('pengaturan') || can('shortcut')) : can(n[0]); });
   if (view === 'shortcut') { view = 'pengaturan'; pengaturanCat = 'set-shortcut'; }
-  if (view === 'pembukuan' && !can('pembukuan')) { view = 'kasir'; setTimeout(function(){ toast('Pembukuan hanya untuk Admin.'); }, 50); }
+  if (view === 'pembukuan' && !can('pembukuan')) { view = 'kasir'; setTimeout(function(){ toast(session.user.role !== 'Admin' ? 'Pembukuan hanya untuk Admin.' : 'Pembukuan sedang OFF di Pengaturan → Fitur On/Off.'); }, 50); }
   else if (view === 'pengaturan' && !(can('pengaturan') || can('shortcut'))) view = 'kasir';
   else if (view !== 'pengaturan' && !can(view)) view = 'kasir';
   var sh = session.shift;
   $('#app').innerHTML =
   '<aside class="sidebar">' +
-    '<div class="logo"><div class="logo-mark">' + icon('M3 4h2l2.4 12.2a1.8 1.8 0 0 0 1.8 1.4h8.9a1.8 1.8 0 0 0 1.8-1.4L21.5 8H6M10 21h.01M18 21h.01') + '</div><div><b>RGC POS</b><small>Demo v1.0.14</small></div></div>' +
+    '<div class="logo"><div class="logo-mark">' + icon('M3 4h2l2.4 12.2a1.8 1.8 0 0 0 1.8 1.4h8.9a1.8 1.8 0 0 0 1.8-1.4L21.5 8H6M10 21h.01M18 21h.01') + '</div><div><b>RGC POS</b><small>Web POS beta 2.0.0</small></div></div>' +
     '<nav class="nav">' + navItems.map(function (n) {
       return '<button data-nav="' + n[0] + '" title="' + n[1] + '" class="' + (view === n[0] ? 'on' : '') + '">' + icon(n[2]) + '<span>' + n[1] + '</span></button>';
     }).join('') + '</nav>' +
@@ -325,7 +384,7 @@ function renderApp() { var m0 = document.getElementById('main'); if (m0) m0.styl
   $$('[data-nav]').forEach(function (b) { b.onclick = function () { closeModal(); view = b.dataset.nav; renderApp(); window.scrollTo(0, 0); }; });
   $('#btnlogout').onclick = function () { if (!confirm('Keluar dari akun ini?')) return; audit('Logout', cleanName(session.user.name) + ' keluar'); if (session.shift && !session.shift.closedAt) session.shift.closedAt = Date.now(); save(); session = null; try { localStorage.removeItem('rgc-session'); } catch (e) {} renderLogin(); };
   $('#btnswitch').onclick = function () {
-    openModal('<h3>Ganti kasir</h3><p class="msub">Pilih karyawan, masukkan PIN 6 angka (demo sama dengan password login). Keranjang tablet ini tetap aman.</p>' +
+    openModal('<h3>Ganti kasir</h3><p class="msub">Pilih karyawan, masukkan PIN 6 angka (sama dengan password login). Keranjang tablet ini tetap aman.</p>' +
       '<label class="f">Karyawan</label><select class="inp" id="sw-user" style="width:100%">' + state.users.map(function(u){ return '<option value="' + u.id + '">' + esc(u.name) + ' — ' + u.role + '</option>'; }).join('') + '</select>' +
       '<label class="f" style="margin-top:12px">PIN</label><input class="inp" id="sw-pin" type="password" inputmode="numeric" maxlength="6" placeholder="6 angka">' +
       '<div class="modal-actions"><button class="btn ghost" id="sw-cancel">Batal</button><button class="btn" id="sw-go">Ganti</button></div>');
@@ -394,7 +453,7 @@ function vDashboard() {
   state.txs.filter(function (t) { return t.ts >= Date.now() - 7 * 86400000; }).forEach(function (t) { t.lines.forEach(function (l) { sold[l.name] = (sold[l.name] || 0) + l.price * l.qty; }); });
   var top = Object.keys(sold).sort(function (a, b) { return sold[b] - sold[a]; }).slice(0, 5);
   $('#main').innerHTML = topbar('Dashboard', esc(state.store.name) + ' · ' + new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
-      (session.user.role === 'Admin' ? '<button class="btn ghost" id="godashcashout">Kas keluar</button>' : '') + '<button class="btn" id="godashkasir">+ Transaksi baru</button>') +
+      (session.user.role === 'Admin' && feat('kas') ? '<button class="btn ghost" id="godashcashout">Kas keluar</button>' : '') + '<button class="btn" id="godashkasir">+ Transaksi baru</button>') +
   '<div class="grid kpis">' +
     (session.user.role === 'Admin' ? '<div class="card kpi"><div class="lab">Omzet hari ini</div>' : '<div style="display:none">') + '<div class="val">' + C.fmtRp(omzet) + '</div><div class="hint">' + today.length + ' transaksi</div></div>' +
     (session.user.role === 'Admin' ? '<div class="card kpi"><div class="lab">Laba kotor hari ini</div>' : '<div style="display:none">') + '<div class="val">' + C.fmtRp(laba) + '</div><div class="hint">' + labaHint(__li) + '</div></div>' +
@@ -489,7 +548,7 @@ window.addEventListener('online', flushTxQueue);
    nama aksinya yang nyata, yang tidak dikenal masuk Lainnya. */
 function auditCat(action) {
   var a = String(action || '').toLowerCase();
-  if (/pembukuan|nota pembelian|kas masuk|kas keluar|kas manual|portal nota/.test(a)) return 'pembukuan';
+  if (/pembukuan|nota pembelian|kas masuk|kas keluar|kas manual|portal nota|fitur on\/off/.test(a)) return 'pembukuan';
   if (/transaksi|struk|nota|bill|retur|diskon|promo|harga keranjang/.test(a)) return 'transaksi';
   if (/barang|stok|purchase order/.test(a)) return 'barang';
   if (/pelanggan|hutang|poin/.test(a)) return 'pelanggan';
@@ -521,7 +580,7 @@ function vKasir() { document.body.classList.add('kasirlock');
   $('#main').innerHTML = topbar('Kasir', 'Ketik nama barang atau scan barcode, lalu pilih dari popup. Stok 0 tetap bisa dijual.', '<button class="btn ghost sm" id="btnrefresh">Refresh' + scLabel('refresh') + '</button>') +
   '<div class="kasir"><div>' +
     '<div class="searchbar"><div class="grow" style="position:relative"><input class="inp" id="kasirsearch" placeholder="Cari nama barang / scan barcode…" value="' + esc(kasirQuery) + '" autocomplete="off" style="padding-right:58px">' + scLabel('cari', 'searchkey') + '<div id="searchpop" style="display:none;position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:60;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 44px rgba(11,18,32,.22);max-height:55vh;overflow-y:auto;-webkit-overflow-scrolling:touch"></div></div>' +
-    '<button class="btn dark" id="btnscan">' + icon('M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z M12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z') + 'Scan kamera' + scLabel('scan') + '</button></div>' +
+    (feat('scanKamera') ? '<button class="btn dark" id="btnscan">' + icon('M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z M12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z') + 'Scan kamera' + scLabel('scan') + '</button>' : '') + '</div>' +
     '</div>' +
     '<div class="card cart" id="cartbox"></div></div>';
   renderCart();
@@ -546,18 +605,19 @@ function vKasir() { document.body.classList.add('kasirlock');
       var u0 = C.sortedUnits(x)[0];
       return '<button data-searchprod="' + x.id + '" style="display:flex;width:100%;gap:10px;align-items:center;text-align:left;background:#fff;border:0;border-bottom:1px solid #eef1f7;padding:13px 15px;cursor:pointer;font:inherit">' +
         '<span style="flex:1"><b>' + esc(x.name) + '</b><br><small style="color:var(--mut)">' + (x.trackStock ? 'Stok: ' + esc(C.stockText(x)) : ' · Tanpa stok') + '</small></span>' +
-        '<span style="text-align:right"><b>' + C.fmtRp(u0.price) + '</b><br><small style="color:var(--mut)">' + x.units.length + ' satuan ›</small></span></button>';
+        '<span style="text-align:right"><b>' + C.fmtRp(u0.price) + '</b><br><small style="color:var(--mut)">' + x.units.length + ' satuan ›</small></span><span class="selmark" aria-hidden="true"><span class="arrow">▶</span><span class="enterkey">Enter</span></span></button>';
     }).join('') : '<div style="padding:16px;color:var(--mut)">Tidak ada barang cocok dengan “' + esc(inp.value.trim()) + '”.</div>';
     pop.style.display = '';
-    $$('[data-searchprod]').forEach(function (b) { b.onclick = function () {
+    $$('[data-searchprod]').forEach(function (b, bi) { b.onclick = function () {
       pop.style.display = 'none';
       unitModal(findProduct(b.dataset.searchprod));
-    }; });
+    }; b.onmousemove = function () { if (window.__searchSel !== bi) { window.__searchSel = bi; paintSearchSel(); } }; });
+    paintSearchSel();
   }
   inp.oninput = function () { kasirQuery = inp.value; window.__searchSel = 0; clearTimeout(window.__sqT); window.__sqT = setTimeout(function () { showSearchPop(); paintSearchSel(); }, 350); };
   function paintSearchSel() {
     var rows = $$('[data-searchprod]');
-    rows.forEach(function (r, i) { r.style.background = i === (window.__searchSel || 0) ? '#e6f4f1' : '#fff'; r.style.outline = i === (window.__searchSel || 0) ? '2px solid #0f766e' : 'none'; });
+    rows.forEach(function (r, i) { var on = i === (window.__searchSel || 0); r.classList.toggle('sel', on); r.setAttribute('aria-selected', on ? 'true' : 'false'); r.style.background = ''; r.style.outline = ''; });
     if (rows[window.__searchSel || 0]) rows[window.__searchSel || 0].scrollIntoView({ block: 'nearest' });
   }
   window.__paintSearchSel = paintSearchSel;
@@ -591,7 +651,7 @@ function vKasir() { document.body.classList.add('kasirlock');
     var pop = $('#searchpop');
     if (pop && e.target !== inp && !pop.contains(e.target)) pop.style.display = 'none';
   });
-  $('#btnscan').onclick = function () { openScanner(function (code) {
+  var __bs = $('#btnscan'); if (__bs) __bs.onclick = function () { openScanner(function (code) {
     var p = findByBarcode(code);
     if (p) { closeModal(); unitModal(p); }
     else { var m2 = $('#scanmsg'); if (m2) m2.textContent = 'Barcode ' + code + ' belum terdaftar — scan lagi atau tutup.'; toast('Barcode ' + code + ' belum terdaftar.'); }
@@ -738,9 +798,9 @@ function renderCart() {
 function payModal() {
   if (!cart.length) return;
   var t = cartCalc();
-  var methods = ((state.store.payMethods && state.store.payMethods.length) ? state.store.payMethods : ['Tunai']).filter(function (m) { return m !== 'Split'; });
+  var methods = ((state.store.payMethods && state.store.payMethods.length) ? state.store.payMethods : ['Tunai']).filter(function (m) { return m !== 'Split' && (m !== 'Hutang' || feat('hutang')); });
   if (!methods.length) methods = ['Tunai'];
-  var splitBoleh = (state.store.payMethods || []).indexOf('Split') >= 0;
+  var splitBoleh = feat('split') && (state.store.payMethods || []).indexOf('Split') >= 0;
   var method = methods.indexOf(cartMeta.method) >= 0 ? cartMeta.method : methods[0];
   openModal('<h3>Bayar ' + C.fmtRp(t.total) + '</h3><p class="msub">Pilih metode, isi bayar berapa. Sisanya otomatis jadi hutang.</p>' +
     '<div class="methods" id="pay-methods">' + methods.map(function (m) { return '<button data-paymethod="' + m + '" class="' + (m === method ? 'on' : '') + '">' + m + '</button>'; }).join('') + '</div>' +
@@ -752,19 +812,22 @@ function payModal() {
   var inp = $('#pay-amount');
   function upd() {
     var v = Number(inp.value) || 0;
-    $('#pay-change').textContent = C.fmtRp(Math.max(0, v - t.total));
-    $('#pay-debt').textContent = C.fmtRp(Math.max(0, t.total - v));
+    $('#pay-change').textContent = C.fmtRp(method === 'Hutang' ? 0 : Math.max(0, v - t.total));
+    $('#pay-debt').textContent = C.fmtRp(method === 'Hutang' ? t.total : Math.max(0, t.total - v));
   }
   upd(); inp.focus(); inp.select(); inp.oninput = upd;
   inp.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); $('#pay-ok').click(); } };
-  $$('[data-paymethod]').forEach(function (b) { b.onclick = function () { method = b.dataset.paymethod; $$('[data-paymethod]').forEach(function (x) { x.classList.toggle('on', x === b); }); inp.focus(); inp.select(); }; });
+  $$('[data-paymethod]').forEach(function (b) { b.onclick = function () { method = b.dataset.paymethod; $$('[data-paymethod]').forEach(function (x) { x.classList.toggle('on', x === b); }); if (method === 'Hutang') inp.value = 0; upd(); inp.focus(); inp.select(); }; });
   $$('[data-payquick]').forEach(function (b) { b.onclick = function () { inp.value = b.dataset.payquick; upd(); inp.focus(); inp.select(); }; });
   $('#pay-cancel').onclick = closeModal;
   var __psp = $('#pay-split'); if (__psp) __psp.onclick = function () { closeModal(); splitModal(t); };
   $('#pay-save').onclick = function () { window.__saveOnly = true; $('#pay-ok').click(); };
   $('#pay-ok').onclick = function () {
-    var v = Number(inp.value) || 0;
-    var hutang = Math.max(0, t.total - v);
+    var v = method === 'Hutang' ? 0 : (Number(inp.value) || 0);
+    var hutang = method === 'Hutang' ? t.total : Math.max(0, t.total - v);
+    if (hutang > 0 && !feat('hutang')) { toast('Fitur Hutang sedang OFF di Pengaturan → Fitur On/Off. Bayar harus lunas.'); return; }
+    if (hutang > 0 && v > 0 && !feat('split')) { toast('Fitur Split pembayaran sedang OFF. Bayar lunas, atau hutang penuh.'); return; }
+    if (hutang > 0 && !namaHutangSah()) { tolakHutangTanpaNama(); return; }
     closeModal();
     if (editingTxId) {
       var tx = state.txs.filter(function (x) { return x.id === editingTxId; })[0];
@@ -812,7 +875,9 @@ function checkout() {
   if (!cart.length) return;
   var t = cartCalc();
   if (cartMeta.method === 'Split') { splitModal(t); return; }
+  if (cartMeta.method === 'Hutang' && !feat('hutang')) { toast('Fitur Hutang sedang OFF di Pengaturan → Fitur On/Off.'); return; }
   var paid = cartMeta.method === 'Tunai' ? (Number(cartMeta.paid) || t.total) : (cartMeta.method === 'Hutang' ? 0 : t.total);
+  if (cartMeta.method === 'Hutang' && !namaHutangSah()) return tolakHutangTanpaNama();
   if (cartMeta.method === 'Tunai' && paid < t.total) { toast('Uang diterima kurang dari total.'); return; }
   cart.forEach(function (l) { var p = findProduct(l.productId); if (p && p.trackStock) C.deduct(p, { factor: l.factor }, l.qty); });
   var tx = { id: notaId(), ts: Date.now(), cashier: session.user.name, customer: cartMeta.customer,
@@ -1174,6 +1239,7 @@ function stopScan() {
   if (scanStream) { scanStream.getTracks().forEach(function (t) { t.stop(); }); scanStream = null; }
 }
 function openScanner(onCode) {
+  if (!feat('scanKamera')) { toast('Fitur Scan kamera sedang OFF di Pengaturan → Fitur On/Off.'); return; }
   openModal('<h3>Scan barcode</h3><p class="msub">Arahkan kamera ke barcode barang. Scanner USB/Bluetooth juga bisa: fokus ke kotak cari lalu scan.</p>' +
     '<label class="f">Kamera (HP belakang / webcam komputer)</label><select class="inp" id="scancam" style="width:100%;margin-bottom:10px"><option value="">Kamera belakang / utama</option></select>' +
     '<video id="scanvid" autoplay playsinline muted></video><div id="scanmsg" class="msub" style="margin-top:12px">Menyalakan kamera…</div>' +
@@ -1280,7 +1346,7 @@ function vBarang() {
   var dups = Object.keys(dupMap).filter(function (k) { return dupMap[k] > 1; });
   $('#main').innerHTML = topbar('Barang & Stok', 'Satu barang, banyak satuan. Stok disimpan di satuan terkecil dan tampil dalam semua satuan.',
     '<button class="btn ghost" id="btnexport" title="Export CSV">Export CSV</button><button class="btn ghost" id="btnimport" title="Import CSV">Import CSV</button><button class="btn" id="btnaddprod">+ Barang baru' + scLabel('barangbaru') + '</button>') +
-  (dups.length ? '<div class="card" style="border:1.5px solid #f59e0b;margin-bottom:14px"><b>Perhatian: ' + dups.length + ' nama barang duplikat</b><div class="csub" style="margin:4px 0 0">' + dups.slice(0, 8).map(function (k) { return esc(state.products.filter(function (x) { return x.name.trim().toLowerCase().replace(/\s*\/\s*$/, '') === k; })[0].name) + ' (' + dupMap[k] + ' baris)'; }).join(' · ') + (dups.length > 8 ? ' · …' : '') + '. Tidak dihapus otomatis — cek dan hapus manual yang salah, data klien tidak disentuh sembarangan.</div></div>' : '') +
+  (dups.length ? '<div class="card dupwarn" style="border:1.5px solid #f59e0b;margin-bottom:10px"><details><summary><b>Perhatian: ' + dups.length + ' nama barang duplikat</b> <span style="color:var(--mut);font-weight:650">— ketuk untuk lihat, tidak dihapus otomatis</span></summary><div class="csub" style="margin:6px 0 0">' + dups.slice(0, 8).map(function (k) { return esc(state.products.filter(function (x) { return x.name.trim().toLowerCase().replace(/\s*\/\s*$/, '') === k; })[0].name) + ' (' + dupMap[k] + ' baris)'; }).join(' · ') + (dups.length > 8 ? ' · …' : '') + '. Cek dan hapus manual yang salah, data klien tidak disentuh sembarangan.</div></details></div>' : '') +
   '<div class="searchbar"><div class="grow"><input class="inp" id="barangsearch" placeholder="Cari nama barang / barcode…" value="' + esc(barangQuery) + '"></div></div>' +
   '<div class="card"><div class="tblwrap"><table class="barang-table"><tr class="barang-head"><th>Barang</th><th>Satuan &amp; harga</th><th>Stok (semua satuan)</th><th></th></tr><tbody id="barangrows"></tbody></table></div></div>';
   renderBarangRows();
@@ -1307,10 +1373,10 @@ function renderBarangRows() {
   var q = barangQuery.toLowerCase();
   var list = state.products.filter(function (p) { return !q || p.name.toLowerCase().indexOf(q) >= 0 || (p.barcode || '').indexOf(q) >= 0; });
   $('#barangrows').innerHTML = list.length ? list.slice(0, 80).map(function (p) {
-    return '<tr><td><b>' + esc(p.name) + '</b><div style="color:var(--mut);font-size:12.5px">' + (p.barcode ? esc(p.barcode) : 'barcode belum diisi') + (p.units.some(function (u) { return !(u.cost > 0); }) ? ' · <span style="color:#92580a;font-weight:700">modal belum diisi</span>' : '') + '</div></td>' +
-      '<td>' + C.sortedUnits(p).map(function (u) { return '<span class="tag grey" style="margin:2px 3px 2px 0">' + esc(u.name) + ' (isi ' + C.fmtQty(u.factor) + ') · ' + C.fmtRp(u.price) + '</span>'; }).join('') + '</td>' +
-      '<td>' + (p.trackStock ? '<b>' + esc(C.stockText(p)) + '</b><div style="color:var(--mut);font-size:12.5px">= ' + C.stockTotals(p).map(function (s) { return C.fmtQty(s.qty) + ' ' + esc(s.name); }).join(' · ') + '</div>' : '<span class="tag grey">Tanpa stok</span>') + '</td>' +
-      '<td style="white-space:nowrap"><button class="btn ghost sm" data-editprod="' + p.id + '">Edit</button> <button class="btn danger sm" data-delprod="' + p.id + '">Hapus</button></td></tr>';
+    return '<tr class="barang-row"><td class="b-name"><div class="b-head"><b>' + esc(p.name) + '</b></div><div class="b-meta" style="color:var(--mut);font-size:12.5px">' + (p.barcode ? esc(p.barcode) : 'barcode belum diisi') + (p.units.some(function (u) { return !(u.cost > 0); }) ? ' · <span style="color:#92580a;font-weight:700">modal belum diisi</span>' : '') + (p.units.some(function (u) { return !(u.price > 0); }) ? ' · <span class="tag amber">belum ada harga jual</span>' : '') + '</div></td>' +
+      '<td class="b-units">' + C.sortedUnits(p).map(function (u) { return '<span class="tag grey" style="margin:2px 3px 2px 0">' + esc(u.name) + (u.factor > 1 ? ' (isi ' + C.fmtQty(u.factor) + ')' : '') + ' · ' + C.fmtRp(u.price) + '</span>'; }).join('') + '</td>' +
+      '<td class="b-stock">' + (p.trackStock ? '<b>' + esc(C.stockText(p)) + '</b> <span style="color:var(--mut);font-size:12.5px">= ' + C.stockTotals(p).map(function (s) { return C.fmtQty(s.qty) + ' ' + esc(s.name); }).join(' · ') + '</span>' : '<span class="tag grey">Tanpa stok</span>') + '</td>' +
+      '<td class="b-act"><button class="btn ghost sm rowbtn" data-editprod="' + p.id + '">Edit</button><button class="btn danger sm rowbtn" data-delprod="' + p.id + '">Hapus</button></td></tr>';
   }).join('') + (list.length > 80 ? '<tr><td colspan="4" style="color:var(--mut);padding:12px">Menampilkan 80 dari ' + list.length + ' barang — ketik kata kunci untuk mempersempit.</td></tr>' : '') : '<tr><td colspan="4" class="empty"><b>Tidak ada barang cocok</b></td></tr>';
   $$('[data-editprod]').forEach(function (b) { b.onclick = function () { productForm(findProduct(b.dataset.editprod)); }; });
   $$('[data-stockprod]').forEach(function (b) { b.onclick = function () { stockForm(findProduct(b.dataset.stockprod)); }; });
@@ -1343,7 +1409,7 @@ function productForm(p) {
     '<option value="__custom"' + (['Rokok','Sembako','Bumbu','Makanan','Minuman','Snack','Rumah Tangga','Perawatan','Lainnya'].indexOf(p.category) < 0 ? ' selected' : '') + '>kategori lain (ketik)…</option></select>' +
     '<input class="inp" id="pf-cat" value="' + esc(p.category) + '" placeholder="ketik kategori" style="margin-top:6px;' + (['Rokok','Sembako','Bumbu','Makanan','Minuman','Snack','Rumah Tangga','Perawatan','Lainnya'].indexOf(p.category) < 0 ? '' : 'display:none') + '"></div>' +
     '<div><label class="f">Barcode</label><div style="display:flex;gap:8px"><input class="inp" id="pf-barcode" value="' + esc(p.barcode || '') + '" style="flex:1"><button class="btn ghost" id="pf-scan" title="Scan barcode">' + icon('M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z M12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z') + '</button></div></div>' +
-    '<div><label class="f">Foto barang (kamera / galeri / Google)</label><input class="inp" id="pf-photo" type="file" accept="image/*" style="padding:8px"><button class="btn ghost sm" id="pf-google" type="button" style="margin-top:8px">Cari foto di Google</button>' + (p.photo ? '<img src="' + p.photo + '" style="width:84px;height:60px;object-fit:cover;border-radius:8px;margin-top:8px">' : '') + '</div>' +
+    (feat('fotoBarang') ? '<div><label class="f">Foto barang (kamera / galeri / Google)</label><input class="inp" id="pf-photo" type="file" accept="image/*" style="padding:8px"><button class="btn ghost sm" id="pf-google" type="button" style="margin-top:8px">Cari foto di Google</button>' + (p.photo ? '<img src="' + p.photo + '" style="width:84px;height:60px;object-fit:cover;border-radius:8px;margin-top:8px">' : '') + '</div>' : '') +
     '<div><label class="f">Pakai stok?</label><select class="inp" id="pf-track" style="width:100%">' +
       '<option value="1"' + (p.id && p.trackStock !== false ? ' selected' : '') + '>Pakai stok (dihitung)</option>' +
       '<option value="0"' + (!p.id || p.trackStock === false ? ' selected' : '') + '>Tanpa stok (tidak dihitung sama sekali)</option></select></div>' +
@@ -1389,13 +1455,13 @@ function productForm(p) {
   var del = $('#pf-delete');
   if (del) del.onclick = function () { if (deleteProduct(p)) { closeModal(); renderApp(); } };
   var photoData = p.photo || '';
-  $('#pf-google').onclick = function () {
+  var __pfg = $('#pf-google'); if (__pfg) __pfg.onclick = function () {
     var q = ($('#pf-name').value || p.name || '').trim();
     if (!q) { toast('Isi nama barang dulu, baru cari fotonya di Google.'); return; }
     window.open('https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(q), '_blank');
     toast('Google Images dibuka untuk "' + q + '". Simpan foto yang cocok, lalu pilih dari galeri di sini.');
   };
-  $('#pf-photo').onchange = function () {
+  var __pfp = $('#pf-photo'); if (__pfp) __pfp.onchange = function () {
     var f = this.files[0]; if (!f) return;
     var img = new Image(); img.onload = function () {
       var c = document.createElement('canvas'); var sc = Math.min(1, 320 / img.width);
@@ -1432,10 +1498,10 @@ function productForm(p) {
                if (o.factor !== u.factor) __chg.push('isi ' + u.name + ' ' + C.fmtQty(o.factor) + ' → ' + C.fmtQty(u.factor)); } });
       p.units.forEach(function (o) { if (!units.some(function (u) { return u.name === o.name; })) __chg.push('satuan dihapus ' + o.name); });
       if ((p.stockBase || 0) !== data.stockBase) __chg.push('stok ' + C.fmtQty(p.stockBase || 0) + ' → ' + C.fmtQty(data.stockBase));
-      var real = findProduct(p.id) || p; Object.assign(real, data);
+      var real = findProduct(p.id) || p; Object.assign(real, data); real.noSellPrice = units.some(function (u) { return !(u.price > 0); });
       audit('Edit barang', name + (__chg.length ? ' · ' + __chg.join(' · ') : ' · tanpa perubahan isi'));
     }
-    window.__syncToast = name + ' sudah tersinkron ke cloud.'; save(); closeModal(); renderApp(); toast(name + ' tersimpan di perangkat dengan ' + units.length + ' satuan — menyinkronkan…');
+    window.__syncToast = name + ' sudah tersinkron ke cloud.'; var __okSave = save(); closeModal(); renderApp(); if (__okSave) toast(name + ' tersimpan di perangkat dengan ' + units.length + ' satuan — menyinkronkan…');
   };
 }
 function stockForm(p) {
@@ -1464,7 +1530,7 @@ function exportProductsCSV() {
   state.products.forEach(function (p) { C.sortedUnits(p).forEach(function (u) {
     rows.push([p.name, p.category, p.barcode || '', u.name, u.factor, u.price, u.cost || 0, p.stockBase].map(function (x) { return '"' + String(x).replace(/"/g, '""') + '"'; }).join(','));
   }); });
-  audit('Export CSV barang', state.products.length + ' barang'); save(); download('rgc-demo-barang.csv', rows.join('\n')); toast('CSV barang terunduh.');
+  audit('Export CSV barang', state.products.length + ' barang'); save(); download('rgc-pos-barang.csv', rows.join('\n')); toast('CSV barang terunduh.');
 }
 function importProductsCSV() {
   openModal('<h3>Import barang dari CSV</h3><p class="msub">Format sama dengan hasil export: satu baris per satuan, nama barang sama akan digabung. Barang yang namanya sudah ada akan diperbarui.</p>' +
@@ -1504,11 +1570,11 @@ function vPelanggan() {
       if (!q) return true;
       return (c.name + ' ' + (c.phone || '') + ' ' + (c.address || '')).toLowerCase().indexOf(q) >= 0;
     });
-    $('#cust-results').innerHTML = rows.length ? '<div class="tblwrap"><table><tr><th>Nama</th><th>Telepon</th><th>Alamat</th>' + (state.store.showPoints ? '<th class="num">Poin loyalitas</th>' : '') + '<th class="num">Sisa hutang</th><th></th></tr>' +
+    $('#cust-results').innerHTML = rows.length ? '<div class="tblwrap"><table class="compact-table"><tr><th>Nama</th><th>Telepon</th><th>Alamat</th>' + (state.store.showPoints ? '<th class="num">Poin loyalitas</th>' : '') + '<th class="num">Sisa hutang</th><th></th></tr>' +
       rows.map(function (c) {
         var sisa = state.debts.filter(function (d) { return d.customer === c.name; }).reduce(function (s, d) { return s + C.debtRemaining(d); }, 0);
         return '<tr><td><b>' + esc(c.name) + '</b>' + (c.isNew ? ' <span class="tag amber">Baru — belum diedit</span>' : '') + '</td><td>' + esc(c.phone || '-') + '</td><td>' + esc(c.address || '-') + '</td>' + (state.store.showPoints ? '<td class="num"><b>' + (c.points || 0) + '</b> poin</td>' : '') + '<td class="num">' + (sisa ? '<b style="color:#92580a">' + C.fmtRp(sisa) + '</b>' : '-') + '</td>' +
-        '<td><button class="btn ghost sm" data-editcust="' + c.id + '">Edit</button></td></tr>';
+        '<td class="row-act"><button class="btn ghost sm rowbtn" data-editcust="' + c.id + '">Edit</button></td></tr>';
       }).join('') + '</table></div><p class="msub">' + rows.length + ' pelanggan' + (q ? ' cocok dengan “' + esc(q) + '”' : '') + '.</p>'
       : '<div class="empty"><b>Pelanggan tidak ditemukan</b>Coba kata kunci atau nomor telepon lain.</div>';
     $$('[data-editcust]').forEach(function (b) { b.onclick = function () { customerForm(state.customers.filter(function (c) { return c.id === b.dataset.editcust; })[0]); }; });
@@ -1545,7 +1611,7 @@ function customerForm(c) {
       state.customers.push({ id: uid('c'), name: name, phone: $('#cf-phone').value.trim(), address: $('#cf-addr').value.trim() });
       audit('Tambah pelanggan', name + ($('#cf-phone').value.trim() ? ' · ' + $('#cf-phone').value.trim() : '') + ($('#cf-addr').value.trim() ? ' · ' + $('#cf-addr').value.trim() : ''));
     }
-    save(); closeModal(); renderApp(); toast('Pelanggan ' + name + ' tersimpan.');
+    var __okCust = save(); closeModal(); renderApp(); if (__okCust) toast('Pelanggan ' + name + ' tersimpan — menyinkronkan…');
   };
 }
 function txDebtAmount(tx) {
@@ -1563,6 +1629,7 @@ function editTxName(tx, after) {
   inp.onkeydown = function (e) { if (e.key === 'Enter') $('#etn-save').click(); };
   $('#etn-save').onclick = function () {
     var name = inp.value.trim() || 'Umum';
+    if (txDebtAmount(tx) > 0 && !namaHutangSah(name)) { tolakHutangTanpaNama(); return; }
     var __oldName = tx.customer || 'Umum';
     tx.customer = name;
     if (__oldName !== name) audit('Edit nama nota', tx.id + ' · ' + __oldName + ' → ' + name + ' · total ' + C.fmtRp(tx.total));
@@ -1618,6 +1685,11 @@ function editTx(tx, after) {
   var __oldEt = { customer: tx.customer, method: tx.method, paid: tx.paid, total: tx.total,
     lines: tx.lines.map(function (l) { return l.name + ' ' + C.fmtQty(l.qty) + ' ' + l.unit + ' x ' + C.fmtRp(l.price) + ' = ' + C.fmtRp(l.price * l.qty); }).join(', ') };
   $('#et-save').onclick = function () {
+    var __totBaru = 0;
+    $$('[data-etqty]').forEach(function (inp) { var i = Number(inp.dataset.etqty); var q = parseFloat(inp.value) || 0; if (q > 0) __totBaru += q * (Number(document.querySelector('[data-etprice="' + i + '"]').value) || 0); });
+    var __paidBaru = Number($('#et-paid').value) || 0;
+    var __hutangBaru = $('#et-method').value === 'Hutang' ? __totBaru : Math.max(0, __totBaru - __paidBaru);
+    if (__hutangBaru > 0 && !namaHutangSah($('#et-name').value)) { tolakHutangTanpaNama(); return; }
     var lines = [];
     $$('[data-etqty]').forEach(function (inp) {
       var i = Number(inp.dataset.etqty), old = tx.lines[i];
@@ -1652,12 +1724,12 @@ function vHutang() {
   var aktif = state.debts.filter(function (d) { return C.debtRemaining(d) > 0; });
   var total = aktif.reduce(function (s, d) { return s + C.debtRemaining(d); }, 0);
   $('#main').innerHTML = topbar('Buku Hutang', 'Total sisa hutang pelanggan: ' + C.fmtRp(total)) +
-  '<div class="card"><div class="tblwrap"><table><tr><th>Pelanggan</th><th>Catatan</th><th>Sejak</th><th class="num">Hutang awal</th><th class="num">Sudah bayar</th><th class="num">Sisa</th><th></th></tr>' +
+  '<div class="card"><div class="tblwrap"><table class="compact-table"><tr><th>Pelanggan</th><th>Catatan</th><th>Sejak</th><th class="num">Hutang awal</th><th class="num">Sudah bayar</th><th class="num">Sisa</th><th></th></tr>' +
     (state.debts.length ? state.debts.map(function (d) {
       var sisa = C.debtRemaining(d), paid = d.amount - sisa;
       return '<tr><td><b>' + esc(d.customer) + '</b></td><td>' + esc(d.note || '-') + '</td><td>' + dateText(d.ts) + '</td><td class="num">' + C.fmtRp(d.amount) + '</td><td class="num">' + C.fmtRp(paid) + '</td>' +
       '<td class="num">' + (sisa ? '<b style="color:#92580a">' + C.fmtRp(sisa) + '</b>' : '<span class="tag">Lunas</span>') + '</td>' +
-      '<td style="white-space:nowrap">' + (sisa ? '<button class="btn sm" data-paydebt="' + d.id + '">Bayar</button> ' : '') + '<button class="btn ghost sm" data-editdebt="' + d.id + '">Edit</button>' + '</td></tr>';
+      '<td class="row-act">' + (sisa ? '<button class="btn sm rowbtn" data-paydebt="' + d.id + '">Bayar</button>' : '') + '<button class="btn ghost sm rowbtn" data-editdebt="' + d.id + '">Edit</button>' + '</td></tr>';
     }).join('') : '<tr><td colspan="7" class="empty"><b>Belum ada hutang</b>Penjualan metode Hutang di kasir otomatis masuk sini.</td></tr>') +
   '</table></div></div>';
   $$('[data-editdebt]').forEach(function (b) { b.onclick = function () {
@@ -1671,6 +1743,7 @@ function vHutang() {
     inp.onkeydown = function (e) { if (e.key === 'Enter') $('#ed-save').click(); };
     $('#ed-save').onclick = function () {
       var name = inp.value.trim() || 'Umum';
+      if (C.debtRemaining(d) > 0 && !namaHutangSah(name)) { tolakHutangTanpaNama(); return; }
       var __oldDebtName = d.customer;
       d.customer = name;
       if (__oldDebtName !== name) audit('Edit nama hutang', __oldDebtName + ' → ' + name + ' · sisa ' + C.fmtRp(C.debtRemaining(d)) + (d.note ? ' · nota ' + d.note : ''));
@@ -1741,7 +1814,7 @@ function vLaporan() {
       rows(byMethod, function (x) { return x; }).map(function (n) {
         return '<tr><td><span class="tag grey">' + n + '</span></td><td class="num"><b>' + C.fmtRp(byMethod[n]) + '</b></td></tr>'; }).join('') +
     '</table></div></div></div>';
-  $('#laprange').onchange = function () { laporanRange = this.value;
+  var __laprange = $('#laprange'); if (__laprange) __laprange.onchange = function () { laporanRange = this.value;
     if (laporanRange === 'date' && !laporanDate) laporanDate = todayKey(); /* tanggal lokal, bukan UTC */
     vLaporan(); };
   var __ld = $('#lapdate'); if (__ld) __ld.onchange = function () { laporanDate = this.value; laporanRange = 'date'; vLaporan(); };
@@ -1756,8 +1829,8 @@ function vLaporan() {
   function renderNota(){
     var q = notaInp.value.trim().toLowerCase();
     var rows = txs.filter(function(t){ return !q || t.id.toLowerCase().includes(q) || (t.customer||'').toLowerCase().includes(q) || (t.cashier||'').toLowerCase().includes(q); }).slice(0,15);
-    $('#nota-results').innerHTML = rows.length ? '<div class="tblwrap"><table><tr><th>Nota</th><th>Waktu</th><th>Kasir</th><th>Pelanggan</th><th>Metode</th><th class="num">Total</th></tr>' +
-      rows.map(function(t){ var hd = txDebtAmount(t); return '<tr><td data-tx="' + t.id + '" style="cursor:pointer"><b>' + t.id + '</b></td><td>' + dateText(t.ts) + '</td><td>' + esc(t.cashier) + '</td><td>' + esc(t.customer||'Umum') + (hd ? ' <span class="tag" style="background:#fef3c7;color:#92580a">HUTANG ' + C.fmtRp(hd) + '</span>' : '') + (t.printed === false ? ' <span class="tag" style="background:#fee2e2;color:#991b1b">BELUM DICETAK</span>' : '') + '</td><td>' + t.method + '</td><td class="num"><b>' + C.fmtRp(t.total) + '</b></td><td style="white-space:nowrap"><button class="btn ghost sm" data-edittx="' + t.id + '">Edit</button> <button class="btn ghost sm" data-watx="' + t.id + '">WA</button> <button class="btn ghost sm" data-pdftx="' + t.id + '">PDF</button> <button class="btn ghost sm" data-copytx="' + t.id + '">Copy</button>' + (t.printed === false ? ' <button class="btn sm" data-printtx="' + t.id + '">Cetak</button>' : '') + '</td></tr>'; }).join('') + '</table></div><p class="msub">Nota sesuai rentang tanggal laporan di atas. Klik nota untuk lihat struk, cetak ulang, kirim WhatsApp/PDF, atau retur.</p>' : '<div class="empty"><b>Nota tidak ditemukan</b>Coba nomor nota atau nama lain.</div>';
+    $('#nota-results').innerHTML = rows.length ? '<div class="tblwrap"><table class="compact-table"><tr><th>Nota</th><th>Waktu</th><th>Kasir</th><th>Pelanggan</th><th>Metode</th><th class="num">Total</th></tr>' +
+      rows.map(function(t){ var hd = txDebtAmount(t); return '<tr><td data-tx="' + t.id + '" style="cursor:pointer"><b>' + t.id + '</b></td><td>' + dateText(t.ts) + '</td><td>' + esc(t.cashier) + '</td><td>' + esc(t.customer||'Umum') + (hd ? ' <span class="tag" style="background:#fef3c7;color:#92580a">HUTANG ' + C.fmtRp(hd) + '</span>' : '') + (t.printed === false ? ' <span class="tag" style="background:#fee2e2;color:#991b1b">BELUM DICETAK</span>' : '') + '</td><td>' + t.method + '</td><td class="num"><b>' + C.fmtRp(t.total) + '</b></td><td class="row-act-wrap"><button class="btn ghost sm rowbtn" data-edittx="' + t.id + '">Edit</button> <button class="btn ghost sm rowbtn" data-watx="' + t.id + '">WA</button> <button class="btn ghost sm rowbtn" data-pdftx="' + t.id + '">PDF</button> <button class="btn ghost sm rowbtn" data-copytx="' + t.id + '">Copy</button>' + (t.printed === false ? ' <button class="btn sm rowbtn" data-printtx="' + t.id + '">Cetak</button>' : '') + '</td></tr>'; }).join('') + '</table></div><p class="msub">Nota sesuai rentang tanggal laporan di atas. Klik nota untuk lihat struk, cetak ulang, kirim WhatsApp/PDF, atau retur.</p>' : '<div class="empty"><b>Nota tidak ditemukan</b>Coba nomor nota atau nama lain.</div>';
     $$('#nota-results [data-tx]').forEach(function(r){ r.onclick=function(){ showReceipt(state.txs.filter(function(t){return t.id===r.dataset.tx;})[0]); }; });
     $$('#nota-results [data-watx]').forEach(function(b){ b.onclick=function(){ audit('Kirim struk WhatsApp', b.dataset.watx); save(); var tx = state.txs.filter(function(t){return t.id===b.dataset.watx;})[0]; var cust = state.customers.filter(function(c){ return c.name === tx.customer; })[0]; var phone = cust && cust.phone ? cust.phone.replace(/[^0-9]/g,'').replace(/^0/,'62') : ''; window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(receiptText(tx)), '_blank'); }; });
     $$('#nota-results [data-pdftx]').forEach(function(b){ b.onclick=function(){ audit('Unduh PDF struk', b.dataset.pdftx); save(); var tx = state.txs.filter(function(t){return t.id===b.dataset.pdftx;})[0]; downloadReceiptPdf(receiptText(tx), tx.id); }; });
@@ -1772,8 +1845,8 @@ function vLaporan() {
       toast('Mengedit nota ' + tx.id + ' — item sebelumnya sudah di keranjang, tambah seperti transaksi biasa lalu Bayar untuk simpan.');
     }; });
   }
-  notaInp.oninput = renderNota; renderNota();
-  $('#lapprint').onclick = function () {
+  if (notaInp) { notaInp.oninput = renderNota; renderNota(); }
+  var __lapprint = $('#lapprint'); if (__lapprint) __lapprint.onclick = function () {
     var rangeLabel = laporanRange === 'date' ? ('Tanggal ' + laporanDate) : { '1': 'Hari ini', '7': '7 hari terakhir', '30': '1 bulan terakhir', '90': '3 bulan terakhir' }[laporanRange];
     function tbl(head, body) { return '<table style="width:100%;border-collapse:collapse;margin:8px 0 18px"><tr>' + head.map(function(h){ return '<th style="text-align:left;border-bottom:2px solid #16203a;padding:6px 8px">' + h + '</th>'; }).join('') + '</tr>' + body + '</table>'; }
     function tr(cells) { return '<tr>' + cells.map(function(c,i){ return '<td style="border-bottom:1px solid #e5e9f2;padding:6px 8px' + (i ? ';text-align:right' : '') + '">' + c + '</td>'; }).join('') + '</tr>'; }
@@ -1787,15 +1860,15 @@ function vLaporan() {
         return tr([esc(n), x.n, C.fmtRp(x.total)]); }).join('')) +
       '<h3>Per metode bayar</h3>' + tbl(['Metode','Total'], rows(byMethod, function(x){ return x; }).map(function(n){
         return tr([n, C.fmtRp(byMethod[n])]); }).join('')) +
-      '<p style="color:#64748f;font-size:12px">RGC Demo v1.0.14 · RG Studio · creator @ryanreynaldy</p></div>';
+      '<p style="color:#64748f;font-size:12px">RGC POS beta 2.0.0 · RG Studio · creator @ryanreynaldy</p></div>';
     audit('Cetak laporan', rangeLabel + ' · omzet ' + C.fmtRp(omzet) + ' · ' + txs.length + ' transaksi'); save();
     window.print();
   };
-  $('#lapexport').onclick = function () {
+  var __lapexport = $('#lapexport'); if (__lapexport) __lapexport.onclick = function () {
     var rowsCsv = ['nota,waktu,kasir,pelanggan,metode,subtotal,diskon,total,bayar'];
     txs.forEach(function (t) { rowsCsv.push([t.id, new Date(t.ts).toISOString(), t.cashier, t.customer || 'Umum', t.method, t.subtotal, t.discount, t.total, t.paid]
       .map(function (x) { return '"' + String(x).replace(/"/g, '""') + '"'; }).join(',')); });
-    audit('Export CSV transaksi', txs.length + ' transaksi · rentang ' + laporanRange); save(); download('rgc-demo-transaksi.csv', rowsCsv.join('\n')); toast('CSV transaksi terunduh.');
+    audit('Export CSV transaksi', txs.length + ' transaksi · rentang ' + laporanRange); save(); download('rgc-pos-transaksi.csv', rowsCsv.join('\n')); toast('CSV transaksi terunduh.');
   };
 }
 /* ---------------- karyawan & role ---------------- */
@@ -1803,7 +1876,7 @@ function vKaryawan() {
   var perms = [['Dashboard & kasir','dashboard'],['Master barang & harga','barang'],['Diskon besar (>Rp10.000)','diskonBesar'],['Laporan & laba','laporan'],['Buku hutang & pelanggan','hutang'],['Kelola karyawan & password','karyawan'],['Pengaturan toko & printer','pengaturan']];
   function permVal(role, key) { var rp = (state.rolePerms || {})[role]; if (rp && rp[key] != null) return !!rp[key]; var d = { dashboard:1, hutang:1 }; if (role === 'Admin') return true; if (role === 'Manager') return key !== 'karyawan'; return !!d[key]; }
   $('#main').innerHTML = topbar('Karyawan & Role', 'Username/password per karyawan, hak akses per role, shift tercatat.', '<button class="btn" id="btnadduser">+ Karyawan baru' + scLabel('karyawanbaru') + '</button>') +
-  '<div class="card"><div class="tblwrap"><table><tr><th>Karyawan</th><th>Role</th><th>Shift terakhir</th><th class="num">Penjualan 7 hari</th><th></th></tr>' +
+  '<div class="card"><div class="tblwrap"><table class="compact-table"><tr><th>Karyawan</th><th>Role</th><th>Shift terakhir</th><th class="num">Penjualan 7 hari</th><th></th></tr>' +
     state.users.map(function (u) {
       var sh = state.shifts.filter(function (s) { return s.userId === u.id; })[0];
       var sales = state.txs.filter(function (t) { return t.ts >= Date.now() - 7 * 86400000 && cleanName(t.cashier) === cleanName(u.name); }).reduce(function (s, t) { return s + t.total; }, 0);
@@ -1811,14 +1884,14 @@ function vKaryawan() {
       '<td><span class="tag ' + (u.role === 'Admin' ? 'blue' : u.role === 'Manager' ? '' : 'amber') + '">' + u.role + '</span></td>' +
       '<td>' + (sh ? (sh.closedAt ? 'Tutup ' + dateText(sh.closedAt) : '<b style="color:var(--acc2)">Aktif sejak ' + dateText(sh.openedAt) + '</b>') : '-') + '</td>' +
       '<td class="num"><b>' + C.fmtRp(sales) + '</b></td>' +
-      '<td><button class="btn ghost sm" data-edituser="' + u.id + '">Edit / password</button></td></tr>';
+      '<td class="row-act"><button class="btn ghost sm rowbtn" data-edituser="' + u.id + '">Edit / password</button></td></tr>';
     }).join('') + '</table></div></div><div style="height:16px"></div>' +
   '<div class="card"><h3>Hak akses per role</h3><div class="csub">Kasir fokus jualan — harga, master, dan laporan laba terkunci untuk Manager/Admin</div>' +
   '<div class="tblwrap"><table><tr><th>Kemampuan</th><th>Admin</th><th>Manager</th><th>Kasir</th></tr>' +
     perms.map(function (r) { return '<tr><td>' + r[0] + '</td>' + ['Admin','Manager','Kasir'].map(function (role) { var v = permVal(role, r[1]); return '<td><select class="inp" data-roleperm="' + role + ':' + r[1] + '" style="width:130px;padding:7px 10px"><option value="1"' + (v ? ' selected' : '') + '>Boleh</option><option value="0"' + (!v ? ' selected' : '') + '>Terkunci</option></select></td>'; }).join('') + '</tr>'; }).join('') +
   '</table></div></div>';
   $('#btnadduser').onclick = function () { userForm(null); };
-  $$('[data-edituser]').forEach(function (b) { b.onclick = function () { userForm(state.users.filter(function (u) { return u.id === b.dataset.edituser; })[0]); }; }); $$('[data-roleperm]').forEach(function (sel) { sel.onchange = function () { var parts = sel.dataset.roleperm.split(':'); if (!confirm('Ubah hak akses ' + parts[0] + ' menjadi ' + (sel.value === '1' ? 'Boleh' : 'Terkunci') + '?')) { sel.value = sel.value === '1' ? '0' : '1'; return; } state.rolePerms = state.rolePerms || {}; state.rolePerms[parts[0]] = state.rolePerms[parts[0]] || {}; state.rolePerms[parts[0]][parts[1]] = sel.value === '1'; audit('Ubah hak akses', parts[0] + ' · ' + parts[1] + ' → ' + (sel.value === '1' ? 'Boleh' : 'Terkunci')); save(); toast('Hak akses ' + parts[0] + ' diperbarui.'); }; });
+  $$('[data-edituser]').forEach(function (b) { b.onclick = function () { userForm(state.users.filter(function (u) { return u.id === b.dataset.edituser; })[0]); }; }); $$('[data-roleperm]').forEach(function (sel) { sel.onchange = function () { var parts = sel.dataset.roleperm.split(':'); if (!confirm('Ubah hak akses ' + parts[0] + ' menjadi ' + (sel.value === '1' ? 'Boleh' : 'Terkunci') + '?')) { sel.value = sel.value === '1' ? '0' : '1'; return; } state.rolePerms = state.rolePerms || {}; state.rolePerms[parts[0]] = state.rolePerms[parts[0]] || {}; state.rolePerms[parts[0]][parts[1]] = sel.value === '1'; state.rolePermsUpdatedAt = Date.now(); audit('Ubah hak akses', parts[0] + ' · ' + parts[1] + ' → ' + (sel.value === '1' ? 'Boleh' : 'Terkunci')); save(); toast('Hak akses ' + parts[0] + ' diperbarui.'); }; });
 }
 function userForm(u) {
   var isNew = !u; u = u || { name: '', role: 'Kasir', username: '', password: '', color: '#64748f' };
@@ -1973,6 +2046,10 @@ function compressNotaPhoto(file) {
   });
 }
 function normName(x) { return String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
+function exactProductByName(name) {
+  var q = normName(name); if (!q) return null;
+  return state.products.filter(function (p) { return normName(p.name) === q; })[0] || null;
+}
 function matchProductByName(name) {
   var q = normName(name); if (!q) return null;
   var exact = state.products.filter(function (p) { return normName(p.name) === q; })[0];
@@ -2025,13 +2102,15 @@ function rangeSelect(id, val) {
     }).join('') + '</select>';
 }
 function denyPembukuan() {
-  toast('Pembukuan hanya untuk Admin. Harga modal dan foto nota terkunci di dalamnya.');
+  toast(session && session.user.role === 'Admin' ? 'Fitur ini sedang OFF di Pengaturan → Fitur On/Off. Data lama tetap tersimpan.' : 'Pembukuan hanya untuk Admin. Harga modal dan foto nota terkunci di dalamnya.');
   view = 'kasir'; renderApp();
 }
 function vPembukuan() {
   if (!can('pembukuan')) { denyPembukuan(); return; }
+  if (pembukuanTab === 'kas' && !feat('kas')) pembukuanTab = 'nota';
+  if (pembukuanTab === 'nota' && !feat('nota')) pembukuanTab = 'kas';
   var tabs = '<div class="rwtabs" role="tablist">' +
-    [['nota', 'Nota Pembelian'], ['kas', 'Kas Masuk/Keluar']].map(function (t) {
+    [['nota', 'Nota Pembelian'], ['kas', 'Kas Masuk/Keluar']].filter(function (t) { return feat(t[0]); }).map(function (t) {
       return '<button class="rwtab' + (pembukuanTab === t[0] ? ' on' : '') + '" data-booktab="' + t[0] + '" role="tab" aria-selected="' + (pembukuanTab === t[0]) + '">' + t[1] + '</button>';
     }).join('') + '</div>';
   if (pembukuanTab === 'kas') { vKasContent(tabs); return; }
@@ -2064,9 +2143,9 @@ function vPembukuan() {
         '<div style="color:var(--mut);font-size:13px;line-height:1.55;margin-top:3px">' + dateText(x.ts) + (x.noteNo ? ' · Nota ' + esc(x.noteNo) : '') + ' · ' + esc(x.payment || 'Tunai') + ' · ' + x.lines.length + ' baris<br>' +
         esc(x.lines.slice(0, 3).map(function (l) { return l.name + ' ' + C.fmtQty(l.qty) + ' ' + l.unit; }).join(', ')) + (x.lines.length > 3 ? ', …' : '') + '</div></div>' +
         '<b style="white-space:nowrap">' + C.fmtRp(x.total) + '</b>' +
-        '<div style="display:flex;gap:7px;flex-wrap:wrap"><button class="btn ghost sm" data-bookview="' + x.id + '">Lihat</button>' +
-        '<button class="btn ghost sm" data-bookedit="' + x.id + '">Edit</button>' +
-        '<button class="btn ghost sm" data-bookdel="' + x.id + '">Hapus</button></div></div>';
+        '<div class="row-actions"><button class="btn ghost sm rowbtn" data-bookview="' + x.id + '">Lihat</button>' +
+        '<button class="btn ghost sm rowbtn" data-bookedit="' + x.id + '">Edit</button>' +
+        '<button class="btn ghost sm rowbtn" data-bookdel="' + x.id + '">Hapus</button></div></div>';
     }).join('') : '<div class="empty"><b>Belum ada nota pembelian</b>Foto nota dari sales, cek hasil bacanya, lalu simpan. Tanpa portal pun bisa input manual.</div>';
     $$('[data-bookview]').forEach(function (b) { b.onclick = function () { viewPurchase(findPurchase(b.dataset.bookview)); }; });
     $$('[data-bookedit]').forEach(function (b) { b.onclick = function () { purchaseForm(findPurchase(b.dataset.bookedit), null); }; });
@@ -2079,7 +2158,8 @@ function findPurchase(id) { return (state.purchases || []).filter(function (x) {
 function purchaseLineHtml(l, i) {
   l = l || { name: '', qty: 1, unit: 'piece', cost: 0 };
   return '<div class="bookline" data-bookline="' + i + '">' +
-    '<div style="flex:2;min-width:170px"><label class="f">Barang</label><input class="inp bl-name" value="' + esc(l.name || '') + '" placeholder="Nama barang di nota">' +
+    '<div style="flex:2;min-width:170px;position:relative"><label class="f">Barang — ketik seperti Kasir</label><input class="inp bl-name" value="' + esc(l.name || '') + '" placeholder="Ketik nama barang / scan barcode…" autocomplete="off">' +
+    '<div class="bl-pop" style="display:none;position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:70;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 44px rgba(11,18,32,.22);max-height:46vh;overflow-y:auto;-webkit-overflow-scrolling:touch"></div>' +
     '<div class="bl-match" style="color:var(--mut);font-size:12.5px;margin-top:4px"></div></div>' +
     '<div style="width:92px"><label class="f">Jumlah</label><input class="inp bl-qty" type="number" step="any" min="0" value="' + (l.qty || 1) + '"></div>' +
     '<div style="width:110px"><label class="f">Satuan</label><input class="inp bl-unit" value="' + esc(l.unit || 'piece') + '"></div>' +
@@ -2088,7 +2168,7 @@ function purchaseLineHtml(l, i) {
     '<button class="btn ghost sm bl-del" type="button" title="Hapus baris">✕</button></div>';
 }
 function purchaseForm(existing, draft) {
-  if (!can('pembukuan')) { denyPembukuan(); return; }
+  if (!can('pembukuan') || !feat('nota')) { denyPembukuan(); return; }
   var d = draft || existing || {};
   var lines = (d.lines && d.lines.length) ? JSON.parse(JSON.stringify(d.lines)) : [{ name: '', qty: 1, unit: 'piece', cost: 0, total: 0 }];
   var photo = null; /* {dataUrl,size,name} foto baru; foto lama lewat photoId */
@@ -2110,7 +2190,7 @@ function purchaseForm(existing, draft) {
         ['Tunai', 'Transfer', 'QRIS', 'Hutang supplier'].map(function (m) { return '<option' + ((d.payment || 'Tunai') === m ? ' selected' : '') + '>' + m + '</option>'; }).join('') + '</select>' +
       '<div style="color:var(--mut);font-size:12.5px;margin-top:5px">Tunai/Transfer/QRIS tercatat kas keluar. Hutang supplier belum keluar kas.</div></div>' +
     '</div>' +
-    '<h3 style="margin:18px 0 4px">Baris barang — klasifikasi</h3><p class="msub" style="margin-bottom:10px">Barang dicocokkan ke katalog dari namanya. Harga modal baris yang cocok tercatat ke master barang saat disimpan.</p>' +
+    '<h3 style="margin:18px 0 4px">Baris barang — sama seperti Kasir</h3><p class="msub" style="margin-bottom:10px">Ketik nama barang, pilih dari daftar (panah ↑↓ lalu Enter), lalu pilih satuan dari popup — harga modal satuan itu terisi bila ada, jumlah bisa diedit, total baris otomatis. Barang belum cocok katalog tetap bisa disimpan manual.</p>' +
     '<div id="pb-lines">' + lines.map(purchaseLineHtml).join('') + '</div>' +
     '<button class="btn ghost sm" id="pb-addline" type="button">+ Tambah baris</button>' +
     '<div class="formgrid" style="margin-top:14px">' +
@@ -2128,7 +2208,7 @@ function purchaseForm(existing, draft) {
       var unit = row.querySelector('.bl-unit').value.trim() || 'piece';
       var cost = Math.round(parseFloat(row.querySelector('.bl-cost').value) || 0);
       var total = Math.round(parseFloat(row.querySelector('.bl-total').value) || 0);
-      var p = matchProductByName(name);
+      var p = exactProductByName(name);
       var u = p ? p.units.filter(function (x) { return normName(x.name) === normName(unit); })[0] : null;
       return { name: name, qty: qty, unit: unit, cost: cost, total: total, productId: p ? p.id : '', factor: u ? u.factor : 1, matchedName: p ? p.name : '' };
     }).filter(function (l) { return l.name || l.qty || l.cost || l.total; });
@@ -2136,12 +2216,15 @@ function purchaseForm(existing, draft) {
   function refreshLines(recalcTotals) {
     $$('#pb-lines .bookline').forEach(function (row) {
       var name = row.querySelector('.bl-name').value.trim();
-      var p = matchProductByName(name);
+      var p = exactProductByName(name);
+      var mirip = !p && name ? (matchProductByName(name) || state.products.filter(function (x) { return normName(x.name).split(' ')[0] === normName(name).split(' ')[0]; })[0] || null) : null;
       var unit = row.querySelector('.bl-unit').value.trim();
       var u = p ? p.units.filter(function (x) { return normName(x.name) === normName(unit); })[0] : null;
       row.querySelector('.bl-match').textContent = !name ? '' : p
         ? 'Cocok katalog: ' + p.name + (u ? ' · satuan ' + u.name + ' isi ' + C.fmtQty(u.factor) : ' · satuan "' + unit + '" belum ada di barang ini, stok tidak ditambah untuk baris ini')
-        : 'Belum cocok katalog — tetap bisa disimpan sebagai catatan, stok/modal master tidak berubah.';
+        : mirip
+          ? 'Mirip dengan "' + mirip.name + '" yang sudah ada — pilih dari daftar bila itu barangnya. Bila disimpan dengan nama ini, jadi barang baru di database.'
+          : 'Belum tercatat — saat nota disimpan, otomatis jadi barang baru di Barang & Stok (harga jual kosong, ditandai belum ada harga jual).';
       if (recalcTotals) {
         var qty = parseFloat(row.querySelector('.bl-qty').value) || 0;
         var cost = parseFloat(row.querySelector('.bl-cost').value) || 0;
@@ -2151,6 +2234,8 @@ function purchaseForm(existing, draft) {
     var ls = readLines();
     var sum = ls.reduce(function (s, l) { return s + l.total; }, 0);
     $('#pb-linestotal').value = C.fmtRp(sum);
+    var __pt = $('#pb-total');
+    if (__pt.dataset.auto !== '0') __pt.value = sum || '';
     var total = Math.round(parseFloat($('#pb-total').value) || 0);
     var diff = total - sum;
     var badLines = ls.filter(function (l) { return Math.abs(l.qty * l.cost - l.total) > 1; }).length;
@@ -2160,23 +2245,123 @@ function purchaseForm(existing, draft) {
     $('#pb-forcewrap').style.display = (diff !== 0 || badLines) && ls.length ? 'flex' : 'none';
     return { lines: ls, sum: sum, total: total, diff: diff, badLines: badLines };
   }
+  function blMatches(q) {
+    q = q.trim().toLowerCase(); if (!q) return [];
+    return state.products.filter(function (x) { return x.name.toLowerCase().indexOf(q) >= 0 || (x.barcode || '').indexOf(q) >= 0; }).slice(0, 40);
+  }
+  function paintBlSel(row) {
+    var rows = Array.prototype.slice.call(row.querySelectorAll('[data-blprod]'));
+    var sel = Number(row.dataset.blsel || 0);
+    rows.forEach(function (r, i) { var on = i === sel; r.classList.toggle('sel', on); r.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    if (rows[sel]) rows[sel].scrollIntoView({ block: 'nearest' });
+  }
+  function chooseBlProduct(row, prod) {
+    if (!prod) return;
+    row.querySelector('.bl-name').value = prod.name;
+    row.querySelector('.bl-pop').style.display = 'none';
+    refreshLines(false);
+    /* Popup pilihan satuan seperti Kasir, di atas form nota (form tidak hilang). */
+    var old = document.getElementById('bl-unitpop'); if (old) old.remove();
+    var pop = document.createElement('div');
+    pop.id = 'bl-unitpop';
+    pop.style.cssText = 'position:sticky;bottom:12px;z-index:80;background:var(--card,#fff);border:2px solid var(--acc,#0b7a55);border-radius:16px;box-shadow:0 18px 44px rgba(11,18,32,.28);padding:16px;margin-top:14px';
+    pop.innerHTML = '<h3 style="margin:0 0 4px">' + esc(prod.name) + ' — pilih satuan</h3>' +
+      '<p class="msub" style="margin-bottom:12px">Satuan dari master barang. Tap satuan, atau panah ↑↓ lalu Enter, atau angka 1–9. Esc kembali ke form nota.</p>' +
+      '<div style="display:grid;gap:10px">' + C.sortedUnits(prod).map(function (u) {
+        return '<button type="button" class="btn ghost" data-unit="' + esc(u.name) + '" data-blunit="' + esc(u.name) + '" style="display:flex;justify-content:space-between;align-items:center;padding:15px 16px;text-align:left"><span><b style="font-size:16px">' + esc(u.name) + '</b><br><small style="color:var(--mut)">isi ' + C.fmtQty(u.factor) + ' ' + esc(C.sortedUnits(prod)[0].name) + '</small></span><span style="text-align:right"><small style="color:var(--mut)">harga modal</small><br><b>' + (u.cost ? C.fmtRp(u.cost) : 'belum diisi') + '</b></span></button>';
+      }).join('') + '</div>' +
+      '<div class="modal-actions"><button type="button" class="btn ghost" id="bl-unitcancel">Batal</button></div>';
+    document.getElementById('modalbox').appendChild(pop);
+    pop.scrollIntoView({ block: 'nearest' });
+    function closeUnitPop(focusQty) {
+      pop.remove();
+      var f = focusQty ? row.querySelector('.bl-qty') : row.querySelector('.bl-name');
+      if (f) { f.focus(); f.select && f.select(); }
+    }
+    pop.querySelector('#bl-unitcancel').onclick = function () { closeUnitPop(false); };
+    pop.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeUnitPop(false); }
+    });
+    Array.prototype.slice.call(pop.querySelectorAll('[data-blunit]')).forEach(function (b) {
+      b.onclick = function () {
+        var u = prod.units.filter(function (x) { return x.name === b.dataset.blunit; })[0];
+        row.querySelector('.bl-unit').value = u.name;
+        if (u.cost) row.querySelector('.bl-cost').value = u.cost;
+        if (!(parseFloat(row.querySelector('.bl-qty').value) > 0)) row.querySelector('.bl-qty').value = 1;
+        refreshLines(true);
+        closeUnitPop(true);
+      };
+    });
+    var first = pop.querySelector('[data-blunit]');
+    if (first) setTimeout(function () { first.focus(); }, 60);
+  }
+  function showBlPop(row) {
+    var inp = row.querySelector('.bl-name'), pop = row.querySelector('.bl-pop');
+    var list = blMatches(inp.value);
+    if (!inp.value.trim()) { pop.style.display = 'none'; return; }
+    row.dataset.blsel = '0';
+    pop.innerHTML = list.length ? list.map(function (x) {
+      var u0 = C.sortedUnits(x)[0];
+      return '<button type="button" data-blprod="' + x.id + '" style="display:flex;width:100%;gap:10px;align-items:center;text-align:left;background:#fff;border:0;border-bottom:1px solid #eef1f7;padding:13px 15px;cursor:pointer;font:inherit">' +
+        '<span style="flex:1"><b>' + esc(x.name) + '</b><br><small style="color:var(--mut)">' + (x.trackStock ? 'Stok: ' + esc(C.stockText(x)) : 'Tanpa stok') + '</small></span>' +
+        '<span style="text-align:right"><b>' + C.fmtRp(u0.price) + '</b><br><small style="color:var(--mut)">' + x.units.length + ' satuan ›</small></span><span class="selmark" aria-hidden="true"><span class="arrow">▶</span><span class="enterkey">Enter</span></span></button>';
+    }).join('') : '<div style="padding:16px;color:var(--mut)">Tidak ada barang cocok dengan “' + esc(inp.value.trim()) + '” — tetap bisa disimpan sebagai catatan manual.</div>';
+    pop.style.display = '';
+    pop.scrollIntoView({ block: 'nearest' });
+    Array.prototype.slice.call(pop.querySelectorAll('[data-blprod]')).forEach(function (b, bi) {
+      b.onclick = function () { chooseBlProduct(row, findProduct(b.dataset.blprod)); };
+      b.onmousemove = function () { if (Number(row.dataset.blsel || 0) !== bi) { row.dataset.blsel = String(bi); paintBlSel(row); } };
+    });
+    paintBlSel(row);
+  }
   function bindLines() {
     $$('#pb-lines .bookline').forEach(function (row) {
-      row.querySelector('.bl-name').oninput = function () { refreshLines(false); };
+      if (row.dataset.blbound) return; row.dataset.blbound = '1';
+      var nameInp = row.querySelector('.bl-name');
+      nameInp.oninput = function () { refreshLines(false); clearTimeout(row.__blT); row.__blT = setTimeout(function () { showBlPop(row); }, 250); };
+      nameInp.onfocus = function () { if (nameInp.value.trim()) showBlPop(row); };
+      nameInp.onkeydown = function (e) {
+        var pop = row.querySelector('.bl-pop');
+        var rows = Array.prototype.slice.call(row.querySelectorAll('[data-blprod]'));
+        if (e.key === 'Escape' && pop.style.display !== 'none') { e.preventDefault(); e.stopPropagation(); pop.style.display = 'none'; return; }
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          if (pop.style.display === 'none' || !rows.length) return;
+          e.preventDefault();
+          var sel = Number(row.dataset.blsel || 0);
+          row.dataset.blsel = String(e.key === 'ArrowDown' ? Math.min(sel + 1, rows.length - 1) : Math.max(sel - 1, 0));
+          paintBlSel(row); return;
+        }
+        if (e.key === 'Tab') { pop.style.display = 'none'; return; }
+        if (e.key === 'Enter') {
+          e.preventDefault(); e.stopPropagation();
+          if (pop.style.display !== 'none' && rows.length) chooseBlProduct(row, findProduct(rows[Number(row.dataset.blsel || 0)].dataset.blprod));
+          else { var m = blMatches(nameInp.value); if (m.length) chooseBlProduct(row, m[0]); }
+        }
+      };
       row.querySelector('.bl-unit').oninput = function () { refreshLines(false); };
+      row.querySelector('.bl-unit').onchange = function () {
+        var p = exactProductByName(nameInp.value.trim());
+        var __uv = this.value.trim();
+        var u = p ? p.units.filter(function (x) { return normName(x.name) === normName(__uv); })[0] : null;
+        if (u && u.cost) row.querySelector('.bl-cost').value = u.cost;
+        refreshLines(true);
+      };
       row.querySelector('.bl-qty').oninput = function () { refreshLines(true); };
       row.querySelector('.bl-cost').oninput = function () { refreshLines(true); };
       row.querySelector('.bl-total').oninput = function () { refreshLines(false); };
       row.querySelector('.bl-del').onclick = function () { row.remove(); refreshLines(false); };
     });
   }
+  $('#pb-total').dataset.auto = d.total ? '0' : '1';
   bindLines(); refreshLines(false);
-  $('#pb-total').oninput = function () { refreshLines(false); };
+  $('#pb-total').oninput = function () { this.dataset.auto = '0'; refreshLines(false); };
   $('#pb-addline').onclick = function () {
     var div = document.createElement('div');
     div.innerHTML = purchaseLineHtml(null, $$('#pb-lines .bookline').length);
-    $('#pb-lines').appendChild(div.firstChild);
+    var __rowEl = div.firstChild;
+    $('#pb-lines').appendChild(__rowEl);
     bindLines(); refreshLines(false);
+    var __nn = __rowEl.querySelector('.bl-name'); if (__nn) __nn.focus();
   };
   if (existing && existing.photoId) {
     notaPhotoGet(existing.photoId).then(function (dataUrl) {
@@ -2215,7 +2400,7 @@ function purchaseForm(existing, draft) {
       if (parsed.supplier) $('#pb-supplier').value = parsed.supplier;
       if (parsed.date) $('#pb-date').value = parsed.date;
       if (parsed.noteNo) $('#pb-noteno').value = parsed.noteNo;
-      if (parsed.total) $('#pb-total').value = parsed.total;
+      if (parsed.total) { $('#pb-total').value = parsed.total; $('#pb-total').dataset.auto = '0'; }
       if (parsed.lines && parsed.lines.length) {
         $('#pb-lines').innerHTML = parsed.lines.map(purchaseLineHtml).join('');
         bindLines();
@@ -2267,12 +2452,28 @@ function revertPurchaseStock(old) {
   });
 }
 function savePurchase(existing, data) {
-  if (!can('pembukuan')) { denyPembukuan(); return; }
+  if (!can('pembukuan') || !feat('nota')) { denyPembukuan(); return; }
   if (existing) revertPurchaseStock(existing);
-  var costChanges = [];
+  var costChanges = [], newProducts = [];
   data.lines.forEach(function (l) {
     l.stockApplied = 0;
-    if (!l.productId) return;
+    /* Barang belum tercatat: jadi data barang baru di database saat nota
+       disimpan (Ryan 29 Des). Cocok nama persis dulu anti-dobel; yang
+       mirip sudah ditawarkan lewat daftar cari + teks peringatan. */
+    if (!l.productId) {
+      var ex = exactProductByName(l.name);
+      if (ex) l.productId = ex.id;
+      else {
+        var np = { id: uid('p'), name: l.name, category: 'Umum', barcode: '', photo: '',
+          stockBase: 0, minBase: 0, trackStock: !!data.addStock,
+          units: [{ name: l.unit || 'piece', factor: 1, price: 0, cost: l.cost }],
+          noSellPrice: true, createdFromPurchase: data.id };
+        np._upd = stampNow(np);
+        state.products.push(np);
+        l.productId = np.id; l.createdProduct = true;
+        newProducts.push(np.name + ' ' + (l.unit || 'piece') + ' modal ' + C.fmtRp(l.cost) + ' · harga jual belum diisi');
+      }
+    }
     var p = findProduct(l.productId); if (!p) { l.productId = ''; return; }
     var u = p.units.filter(function (x) { return normName(x.name) === normName(l.unit); })[0];
     if (u) {
@@ -2303,13 +2504,16 @@ function savePurchase(existing, data) {
     (data.addStock ? ' · stok ditambah' : ' · stok tidak ditambah') +
     (costChanges.length ? ' · ' + costChanges.join(' · ') : '') +
     ' · isi: ' + data.lines.map(function (l) { return l.name + ' ' + C.fmtQty(l.qty) + ' ' + l.unit + ' @' + C.fmtRp(l.cost); }).join(', '));
+  newProducts.forEach(function (t) { audit('Tambah barang baru dari nota pembelian', t + ' · supplier ' + data.supplier); });
   save(); closeModal(); view = 'pembukuan'; pembukuanTab = 'nota'; renderApp();
-  toast('Nota pembelian ' + data.supplier + ' tersimpan di pembukuan.');
+  toast('Nota pembelian ' + data.supplier + ' tersimpan di pembukuan.' + (newProducts.length ? ' ' + newProducts.length + ' barang baru masuk database — harga jualnya belum diisi.' : ''));
 }
 function supplierNameNew(name) {
   return name && !(state.suppliers || []).some(function (x) { return normName(x.name) === normName(name); });
 }
 function syncPurchaseCash(purchase) {
+  if (!feat('kas')) { purchase.cashOff = true; return; } /* nota tetap jalan, kas tidak dicatat; ON lagi tidak dicatat susulan */
+  if (purchase.cashOff && !(state.cashEntries || []).some(function (x) { return x.refId === purchase.id && x.source === 'pembukuan'; })) return;
   var linked = (state.cashEntries || []).filter(function (x) { return x.refId === purchase.id && x.source === 'pembukuan'; })[0];
   if (purchase.payment === 'Hutang supplier') {
     if (linked) {
@@ -2327,7 +2531,7 @@ function syncPurchaseCash(purchase) {
 }
 function viewPurchase(x) {
   if (!x) return;
-  if (!can('pembukuan')) { denyPembukuan(); return; }
+  if (!can('pembukuan') || !feat('nota')) { denyPembukuan(); return; }
   openModal('<h3>Nota ' + esc(x.supplier) + '</h3><p class="msub">' + dateText(x.ts) + (x.noteNo ? ' · Nota ' + esc(x.noteNo) : '') + ' · ' + esc(x.payment || 'Tunai') + ' · ' + (x.status === 'perlu-cek' ? 'Perlu cek total' : 'Tersimpan') + '</p>' +
     '<div id="pb-viewphoto" style="color:var(--mut);font-size:13px;margin-bottom:12px">' + (x.photoId ? 'Memuat foto nota dari perangkat ini…' : 'Tidak ada foto nota.') + '</div>' +
     x.lines.map(function (l) {
@@ -2345,14 +2549,16 @@ function viewPurchase(x) {
 }
 function deletePurchase(x) {
   if (!x) return;
-  if (!can('pembukuan')) { denyPembukuan(); return; }
+  if (!can('pembukuan') || !feat('nota')) { denyPembukuan(); return; }
   if (!confirm('Hapus nota pembelian ' + x.supplier + ' senilai ' + C.fmtRp(x.total) + '? Stok yang dulu ditambah dikembalikan, kas keluar terkait dihapus.')) return;
   revertPurchaseStock(x);
   state.purchases = state.purchases.filter(function (y) { return y !== x; });
   state.deletedPurchaseIds = (state.deletedPurchaseIds || []).concat([x.id]);
-  var linked = (state.cashEntries || []).filter(function (e) { return e.refId === x.id && e.source === 'pembukuan'; });
-  state.cashEntries = (state.cashEntries || []).filter(function (e) { return !(e.refId === x.id && e.source === 'pembukuan'); });
-  state.deletedCashIds = (state.deletedCashIds || []).concat(linked.map(function (e) { return e.id; }));
+  if (feat('kas')) {
+    var linked = (state.cashEntries || []).filter(function (e) { return e.refId === x.id && e.source === 'pembukuan'; });
+    state.cashEntries = (state.cashEntries || []).filter(function (e) { return !(e.refId === x.id && e.source === 'pembukuan'); });
+    state.deletedCashIds = (state.deletedCashIds || []).concat(linked.map(function (e) { return e.id; }));
+  } /* kas OFF: data kas lama tidak dihapus */
   audit('Hapus pembukuan nota pembelian', x.supplier + (x.noteNo ? ' · nota ' + x.noteNo : '') + ' · total ' + C.fmtRp(x.total));
   save(); renderApp(); toast('Nota pembelian dihapus.');
   notaPhotoDelete(x.photoId);
@@ -2369,6 +2575,9 @@ function txCashReceived(t) {
   if (t.method === 'Hutang') return 0;
   return Math.min(t.paid || t.total, t.total);
 }
+function cashOffAt(ts) {
+  return (state.cashOffPeriods || []).some(function (p) { return ts >= p.from && (!p.to || ts < p.to); });
+}
 function cashLedger() {
   var start = state.cashStartAt || 0;
   var out = [];
@@ -2378,18 +2587,18 @@ function cashLedger() {
   var linkedCashOut = {};
   (state.cashEntries || []).forEach(function (e) { if (e.refCashOutId) linkedCashOut[e.refCashOutId] = 1; });
   (state.cashOuts || []).forEach(function (c) {
-    if (c.ts < start || linkedCashOut[c.id]) return;
+    if (c.ts < start || linkedCashOut[c.id] || cashOffAt(c.ts)) return;
     out.push({ id: 'legacy-' + c.id, ts: c.ts, type: 'keluar', category: c.category || 'Operasional', amount: c.amount, note: c.note || '', source: 'kas-keluar', refId: c.id, by: c.by || '', editable: false });
   });
   (state.txs || []).forEach(function (t) {
-    if (t.ts < start) return;
+    if (t.ts < start || cashOffAt(t.ts)) return; /* penjualan saat kas OFF tidak dicatat, ON lagi tidak dobel/susulan */
     var v = txCashReceived(t);
     if (!v) return;
     out.push({ id: 'sale-' + t.id, ts: t.ts, type: v >= 0 ? 'masuk' : 'keluar', category: v >= 0 ? 'Penjualan kasir' : 'Retur penjualan', amount: Math.abs(v), note: 'Nota ' + t.id + ' · ' + (t.customer || 'Umum') + ' · ' + t.method, source: 'kasir', refId: t.id, by: t.cashier || '', editable: false });
   });
   (state.debts || []).forEach(function (d) {
     (d.payments || []).forEach(function (pay, i) {
-      if (!pay.ts || pay.ts < start || !pay.amount) return;
+      if (!pay.ts || pay.ts < start || !pay.amount || cashOffAt(pay.ts)) return;
       out.push({ id: 'debtpay-' + d.id + '-' + i, ts: pay.ts, type: 'masuk', category: 'Bayar hutang pelanggan', amount: pay.amount, note: d.customer + (d.note ? ' · ' + d.note : ''), source: 'hutang', refId: d.id, by: '', editable: false });
     });
   });
@@ -2421,7 +2630,7 @@ function vKasContent(tabs) {
         return '<div class="bookrow"><div style="flex:1;min-width:220px"><b>' + esc(e.category) + '</b> <span class="tag ' + (e.type === 'masuk' ? '' : 'amber') + '">' + (e.type === 'masuk' ? 'Masuk' : 'Keluar') + '</span>' +
           '<div style="color:var(--mut);font-size:13px;line-height:1.55;margin-top:3px">' + dateText(e.ts) + (e.note ? ' · ' + esc(e.note) : '') + ' · sumber: ' + esc(e.source) + (e.by ? ' · ' + esc(cleanName(e.by)) : '') + '<br>Saldo sesudahnya: <b style="color:var(--txt)">' + C.fmtRp(e.saldo) + '</b></div></div>' +
           '<b style="white-space:nowrap;color:' + (e.type === 'masuk' ? 'var(--acc2)' : 'var(--red)') + '">' + (e.type === 'masuk' ? '+' : '−') + C.fmtRp(e.amount) + '</b>' +
-          (e.editable ? '<div style="display:flex;gap:7px"><button class="btn ghost sm" data-cashedit="' + e.id + '">Edit</button><button class="btn ghost sm" data-cashdel="' + e.id + '">Hapus</button></div>' : '') +
+          (e.editable ? '<div class="row-actions"><button class="btn ghost sm rowbtn" data-cashedit="' + e.id + '">Edit</button><button class="btn ghost sm rowbtn" data-cashdel="' + e.id + '">Hapus</button></div>' : '') +
           '</div>';
       }).join('') : '<div class="empty"><b>Belum ada catatan kas di periode ini</b>Penjualan kasir dan nota pembukuan otomatis masuk sini sejak pencatatan hidup.</div>') +
       (Object.keys(byCat).length ? '<h3 style="margin:18px 0 6px">Ringkasan kategori periode ini</h3>' + Object.keys(byCat).sort().map(function (k) {
@@ -2494,14 +2703,77 @@ function shortcutSettingsHtml() {
 function bindShortcutSettings() {
   $$('[data-scedit]').forEach(function (b) { b.onclick = function () { window.__scCapture = b.dataset.scedit; b.textContent = 'Pencet tombol baru…'; toast('Pencet kombinasi tombol baru untuk ' + b.dataset.scedit + '.'); }; });
   $$('[data-scdel]').forEach(function (b) { b.onclick = function () { if (!confirm('Hapus shortcut ini?')) return; var m = scMap(); m[b.dataset.scdel] = ''; localStorage.setItem('rgc-shortcuts', JSON.stringify(m)); pengaturanCat = 'set-shortcut'; renderApp(); toast('Shortcut dihapus.'); }; });
-  var add = $('#sc-add'); if (add) add.onclick = function () { window.__scCapture = $('#sc-addsel').value; toast('Pencet kombinasi tombol untuk shortcut baru.'); };
+  var add = $('#sc-add'); if (add) add.onclick = function () { var sel = $('#sc-addsel'); if (!sel) return; window.__scCapture = sel.value; toast('Pencet kombinasi tombol untuk shortcut baru.'); };
   var reset = $('#sc-reset'); if (reset) reset.onclick = function () { localStorage.removeItem('rgc-shortcuts'); pengaturanCat = 'set-shortcut'; renderApp(); toast('Shortcut kembali default.'); };
+}
+/* Fitur On/Off khusus Admin (Ryan 29 Des 2026). Yang disaklar hanya
+   fitur tambahan; inti (login, kasir, keranjang, bayar tunai, barang,
+   pelanggan, laporan dasar, riwayat, update) sengaja TIDAK disaklar
+   supaya toko tidak bisa terkunci dari alur jualan. OFF tidak menghapus
+   data lama; ON lagi data utuh. */
+var FEATURE_ROWS = [
+  ['kas', 'Kas Masuk/Keluar', 'Tab kas di Pembukuan + pencatatan kas dari penjualan, bayar hutang, dan nota. OFF: tab hilang, transaksi tidak mencatat kas, data kas lama tetap tersimpan.'],
+  ['nota', 'Pembukuan Nota', 'Tab Nota Pembelian di Pembukuan. OFF: tab hilang, nota lama tetap tersimpan.'],
+  ['poin', 'Poin loyalitas', 'Kolom poin pelanggan + poin bertambah tiap transaksi. Poin lama tidak dihapus.'],
+  ['promo', 'Promo di keranjang', 'Pilihan promo % di keranjang kasir.'],
+  ['diskon', 'Diskon di keranjang', 'Kolom diskon Rp di keranjang kasir.'],
+  ['split', 'Split pembayaran', 'Bayar gabungan dua metode.'],
+  ['hutang', 'Hutang baru', 'Metode Hutang + sisa bayar jadi hutang. Buku Hutang lama tetap bisa dibuka untuk menagih/menerima bayaran.'],
+  ['scanKamera', 'Scan kamera', 'Tombol Scan kamera di Kasir. Scanner barcode fisik tetap jalan.'],
+  ['fotoBarang', 'Foto barang', 'Kolom foto di form barang. Foto lama tidak dihapus.'],
+  ['peringatanStok', 'Peringatan stok', 'Peringatan barang di bawah stok minimum. Jualan tidak pernah diblokir.'],
+  ['kotakLunas', 'Kotak LUNAS struk', 'Kotak [ LUNAS ] di struk bila lunas.'],
+  ['backupBulanan', 'Pengingat backup bulanan', 'Popup pengingat Admin unduh backup tiap bulan. Backup manual tetap bisa kapan saja.']
+];
+function featureSettingsHtml() {
+  var f = ensureFeatures(state.store);
+  return '<div class="card" id="set-fitur"><h3>Fitur On/Off</h3><div class="csub">Khusus Admin. Matikan fitur tambahan yang tidak dipakai toko ini. Data lama tidak dihapus, dinyalakan lagi data utuh.</div>' +
+    FEATURE_ROWS.map(function (r) {
+      return '<label style="display:flex;gap:12px;align-items:flex-start;padding:11px 0;border-bottom:1px solid var(--line);cursor:pointer">' +
+        '<input type="checkbox" data-feature="' + r[0] + '"' + (f[r[0]] ? ' checked' : '') + ' style="width:20px;height:20px;margin-top:2px;flex:none">' +
+        '<span style="flex:1;min-width:0"><b>' + r[1] + '</b> <span class="tag ' + (f[r[0]] ? '' : 'amber') + '">' + (f[r[0]] ? 'ON' : 'OFF') + '</span><br>' +
+        '<span style="color:var(--mut);font-size:13px;line-height:1.55">' + r[2] + '</span></span></label>';
+    }).join('') +
+    '<p style="color:var(--mut);line-height:1.7">Tidak disaklar (inti toko): login, Kasir, keranjang, bayar tunai, Barang &amp; Stok, Pelanggan, Laporan dasar, Riwayat Update, dan pembaruan aplikasi — mematikan itu bisa mengunci toko dari jualan.</p></div>';
+}
+function setFeature(key, on) {
+  if (!session || session.user.role !== 'Admin') { toast('Fitur On/Off hanya untuk Admin.'); return; }
+  var f = ensureFeatures(state.store);
+  if (!!f[key] === !!on) return;
+  f[key] = !!on;
+  var legacy = { poin: 'showPoints', promo: 'showPromo', diskon: 'showDiskon', peringatanStok: 'lowStockWarn', kotakLunas: 'showLunas' };
+  if (legacy[key]) state.store[legacy[key]] = !!on;
+  if (key === 'split' || key === 'hutang') {
+    var m = key === 'split' ? 'Split' : 'Hutang';
+    var pm = (state.store.payMethods || ['Tunai']).slice();
+    if (on && pm.indexOf(m) < 0) pm.push(m);
+    if (!on) pm = pm.filter(function (x) { return x !== m; });
+    if (!pm.length) pm = ['Tunai'];
+    state.store.payMethods = pm;
+  }
+  if (key === 'kas') {
+    state.cashOffPeriods = state.cashOffPeriods || [];
+    if (!on && !state.cashOffPeriods.some(function (x) { return !x.to; })) state.cashOffPeriods.push({ from: Date.now(), to: null });
+    if (on) state.cashOffPeriods.forEach(function (x) { if (!x.to) x.to = Date.now(); });
+  }
+  state.store.settingsUpdatedAt = Math.max(Date.now(), (state.store.settingsUpdatedAt || 0) + 1);
+  try { localStorage.setItem('rgc-settings-backup', JSON.stringify(state.store)); } catch (e) {}
+  var row = FEATURE_ROWS.filter(function (r) { return r[0] === key; })[0];
+  audit('Ubah fitur on/off', (row ? row[1] : key) + ' → ' + (on ? 'ON' : 'OFF'));
+  save();
+  pengaturanCat = 'set-fitur'; renderApp();
+  toast((row ? row[1] : key) + ' sekarang ' + (on ? 'ON' : 'OFF') + '.');
 }
 /* ---------------- pengaturan ---------------- */
 function vPengaturan() {
   var s = state.store;
   if (!can('pengaturan')) {
-    /* Kasir: hanya kategori Shortcut yang terbuka, sisanya terkunci. */
+    if (!isPcShortcutDevice()) {
+      $('#main').innerHTML = topbar('Pengaturan', 'Pengaturan khusus Manager/Admin.') +
+        '<div class="card"><div class="empty"><b>Shortcut hanya di PC</b>Di HP/tablet tidak ada shortcut keyboard.</div></div>';
+      return;
+    }
+    /* Kasir di PC: hanya kategori Shortcut yang terbuka. */
     pengaturanCat = 'set-shortcut';
     $('#main').innerHTML = topbar('Pengaturan', 'Shortcut keyboard perangkat ini. Kategori lain khusus Manager/Admin.') +
       '<div class="grid cols2">' + shortcutSettingsHtml() + '</div>';
@@ -2510,7 +2782,7 @@ function vPengaturan() {
   }
   $('#main').innerHTML = topbar('Pengaturan', 'Pilih kategori pengaturan di bawah. Setiap perubahan langsung tersimpan otomatis.') +
   '<div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:14px;-webkit-overflow-scrolling:touch">' +
-  [['set-toko','Toko & Struk'],['set-kasir','Kasir & Pembayaran'],['set-printer','Printer'],['set-shortcut','Shortcut']].concat(session.user.role === 'Admin' ? [['set-portal','Pembukuan & Portal']] : []).concat([['set-data','Data & Backup'],['set-panduan','Panduan & Bantuan']]).map(function (c) {
+  [['set-toko','Toko & Struk'],['set-kasir','Kasir & Pembayaran'],['set-printer','Printer']].concat(isPcShortcutDevice() ? [['set-shortcut','Shortcut']] : []).concat(session.user.role === 'Admin' ? [['set-fitur','Fitur On/Off'],['set-portal','Pembukuan & Portal']] : []).concat([['set-data','Data & Backup'],['set-panduan','Panduan']]).map(function (c) {
     return '<button class="btn ghost sm" data-setcat="' + c[0] + '" style="flex:none">' + c[1] + '</button>';
   }).join('') + '</div>' +
   '<div class="grid cols2"><div class="card" id="set-toko"><h3>Toko & Struk</h3><div class="csub">Tampil di kepala dan kaki struk</div>' +
@@ -2542,14 +2814,15 @@ function vPengaturan() {
   '<div class="card" id="set-savebar"><div class="demo-note" style="margin:0">Isi tulisan struk bebas ditambah apa pun. Tapi <b>layout fix per ukuran</b>: 58mm = 32 karakter, 80mm = 48 karakter, garis tepi terkunci dan tidak bisa dicustom. Tulisan yang melebihi lebar otomatis turun ke baris bawah di dalam batas itu.</div>' +
     '<div style="height:16px"></div>' +
     '<button class="btn ghost" id="st-test">Tes struk</button></div>' +
-  '<div class="card" id="set-versi"><h3>Versi & Pembaruan</h3><div class="csub">RGC Demo <span id="st-version">v1.0.14</span></div><button class="btn" id="st-checkupdate">Cek pembaruan</button> <span id="st-updatemsg" style="color:var(--mut)"></span></div>' +
+  '<div class="card" id="set-versi"><h3>Versi & Pembaruan</h3><div class="csub">RGC POS <span id="st-version">beta 2.0.0</span></div><button class="btn" id="st-checkupdate">Cek pembaruan</button> <span id="st-updatemsg" style="color:var(--mut)"></span></div>' +
   '<div class="card" id="set-printer"><h3>Printer</h3><div class="csub">' + (window.rgcNative ? 'Aplikasi Windows: cetak diam ke printer Windows (POS-58 / Epson), tanpa pairing, tanpa dialog.' : androidPrinter ? 'Aplikasi Android: printer Bluetooth langsung (classic/SPP + BLE), tanpa dialog. Pasangkan printer dulu di Pengaturan Bluetooth HP/tablet.' : 'HP/tablet: printer Bluetooth langsung tanpa dialog.') + ' Kertas ' + (s.paper || '58') + 'mm.</div>' +
     (window.rgcNative ? '<p style="line-height:1.7;margin-top:0"><b>Status: <span id="st-printerstatus">' + esc(printerStatusText().replace('Printer: ', '')) + '</span></b><br>Printer Windows (POS-58/Epson/USB) dibaca otomatis dari daftar printer Windows, sama dengan yang dipakai mencetak. Colok printer USB lalu status berubah sendiri.</p><button class="btn" id="st-test2">Tes cetak</button><input type="hidden" id="st-method" value="browser"><input type="hidden" id="st-ip" value="' + esc(s.printerIp || '') + '">' :
     '<p style="line-height:1.7;margin-top:0"><b>Status: ' + esc(printerStatusText().replace('Printer: ', '')) + '</b></p>' +
     '<button class="btn" id="st-bt">Sambungkan Bluetooth</button> <button class="btn ghost" id="st-test2">Tes cetak</button>' +
     '<input type="hidden" id="st-method" value="bluetooth"><input type="hidden" id="st-ip" value="' + esc(s.printerIp || '') + '">') +
     '</div>' +
-  shortcutSettingsHtml() +
+  (isPcShortcutDevice() ? shortcutSettingsHtml() : '') +
+  (session.user.role === 'Admin' ? featureSettingsHtml() : '') +
   (session.user.role === 'Admin' ? '<div class="card" id="set-portal"><h3>Pembukuan &amp; Portal</h3><div class="csub">Khusus Admin. Portal AI dibuat nanti terpisah; aplikasi siap disambungkan dari sini.</div>' +
     '<p style="line-height:1.7;margin-top:0">' + esc(portalStatusText()) + '</p>' +
     '<div class="formgrid"><div class="full"><label class="f">Alamat portal baca nota</label><input class="inp" id="portal-url" placeholder="https://portal.contoh/baca-nota" value="' + esc(portalCfg().url) + '" autocomplete="off"></div>' +
@@ -2563,9 +2836,8 @@ function vPengaturan() {
     '<button class="btn ghost" id="st-restore">Pulihkan dari file backup</button>' +
     '<input type="file" id="st-restorefile" accept=".json" style="display:none">' +
     '</div>' +
-  '<div class="card" id="set-panduan"><h3>Panduan & Bantuan</h3><div class="csub">Maintenance termasuk pendampingan</div>' +
-    '<p style="line-height:1.7;margin-top:0">Cara pakai singkat: <b>Kasir</b> cari barang lewat popup/scan lalu Bayar · <b>Pembukuan</b> (Admin) foto nota pembelian, cek, simpan, kas masuk/keluar di dalamnya · <b>Pengaturan → Shortcut</b> atur tombol keyboard · <b>Barang &amp; Stok</b> atur satuan, harga, dan modal · <b>Buku Hutang</b> catat kasbon dan pembayaran · <b>Laporan</b> omzet/laba, kalender tanggal, cetak PDF · <b>Pengaturan</b> tulisan struk, metode bayar, dan printer · <b>Riwayat Update</b> siapa mengubah apa.</p>' +
-    '<a class="btn" style="text-decoration:none" target="_blank" href="https://wa.me/628991900902?text=' + encodeURIComponent('Halo Ryan, saya butuh bantuan RGC Demo / POS toko saya.') + '">Minta bantuan via WhatsApp</a>' +
+  '<div class="card" id="set-panduan"><h3>Panduan</h3><div class="csub">Cara pakai singkat</div>' +
+    '<p style="line-height:1.7;margin-top:0">Cara pakai singkat: <b>Kasir</b> cari barang lewat popup/scan lalu Bayar · <b>Pembukuan</b> (Admin) foto nota pembelian, cek, simpan, kas masuk/keluar di dalamnya ' + (isPcShortcutDevice() ? '· <b>Pengaturan → Shortcut</b> atur tombol keyboard (PC saja) ' : '') + '· <b>Barang &amp; Stok</b> atur satuan, harga, dan modal · <b>Buku Hutang</b> catat kasbon dan pembayaran · <b>Laporan</b> omzet/laba, kalender tanggal, cetak PDF · <b>Pengaturan</b> tulisan struk, metode bayar, dan printer · <b>Riwayat Update</b> siapa mengubah apa.</p>' +
     (state.auditLog && state.auditLog.length ? '<div style="height:18px"></div><h3>Catatan keamanan</h3><div class="csub">Pembatalan, retur, penyesuaian stok — siapa & kapan</div><div style="line-height:1.8">' +
       state.auditLog.slice(0,8).map(function(a){ return dateText(a.ts) + ' · <b>' + esc(a.action) + '</b> ' + esc(a.detail) + ' oleh ' + esc(a.by); }).join('<br>') + '</div>' : '') +
     '</div></div>';
@@ -2576,7 +2848,7 @@ function vPengaturan() {
     '<div><label class="f">80mm · fix 48 karakter</label><pre class="receipt w80" id="pv80"></pre></div></div></div>';
   $('#main').appendChild(pv);
   function renderPreview() {
-    var store = { name: $('#st-name').value, address: $('#st-addr').value, headerNote: $('#st-header').value, footer: $('#st-footer').value, showSubtotal: $('#st-subtotal').value === '1' };
+    var store = { name: $('#st-name').value, address: $('#st-addr').value, headerNote: $('#st-header').value, footer: $('#st-footer').value, showSubtotal: $('#st-subtotal').value === '1', showLunas: $('#st-lunas').value === '1' };
     var sample = { id: 'TRX-0001', dateText: '27/12 09:00', cashier: session.user.name, customer: 'Warung Bu Tini',
       lines: [{ name: 'Rokok Kretek 12', unit: 'press', qty: 1, price: 155000 }, { name: 'Gula Pasir', unit: 'kilo', qty: 2, price: 17500 }],
       subtotal: 190000, discount: 0, tax: 0, total: 190000,
@@ -2592,12 +2864,12 @@ function vPengaturan() {
     $('#pv80').innerHTML = pvHtml(C.escposReceipt(sample, store, 48));
   }
   ['st-name','st-addr','st-header','st-footer'].forEach(function(id){ $('#'+id).oninput = renderPreview; });
-  ['st-font','st-fontsize','st-bold','st-underline','st-subtotal','pv-mode'].forEach(function(id){ $('#'+id).onchange = renderPreview; });
+  ['st-font','st-fontsize','st-bold','st-underline','st-subtotal','st-lunas','pv-mode'].forEach(function(id){ $('#'+id).onchange = renderPreview; });
   $$('[data-boldset]').forEach(function (c) { c.onchange = renderPreview; });
   renderPreview();
   var logoData = s.logo || '', logoRaster = s.logoRaster || '';
   function showSetCat(cat) {
-    ['set-toko','set-kasir','set-printer','set-shortcut','set-portal','set-data','set-panduan'].forEach(function (id) {
+    ['set-toko','set-kasir','set-printer','set-shortcut','set-fitur','set-portal','set-data','set-panduan'].forEach(function (id) {
       var el = document.getElementById(id); if (el) el.style.display = id === cat ? '' : 'none';
     });
     var pvEl = document.getElementById('set-preview'); if (pvEl) pvEl.style.display = cat === 'set-toko' ? '' : 'none';
@@ -2607,6 +2879,8 @@ function vPengaturan() {
   }
   $$('[data-setcat]').forEach(function (b) { b.onclick = function () { showSetCat(b.dataset.setcat); }; });
   bindShortcutSettings();
+  $$('[data-feature]').forEach(function (c) { c.onchange = function () { setFeature(c.dataset.feature, c.checked); }; });
+  if (session.user.role !== 'Admin') $$('#st-lowwarn,#st-lunas,#st-showpoints,#st-showpromo,#st-showdiskon,[data-payset]').forEach(function (el) { el.disabled = true; el.title = 'Khusus Admin — Pengaturan → Fitur On/Off'; });
   var __ps = $('#portal-save'); if (__ps) __ps.onclick = function () { try { localStorage.setItem('rgc-portal-url', $('#portal-url').value.trim()); localStorage.setItem('rgc-portal-key', $('#portal-key').value.trim()); } catch (e) {} audit('Portal nota dikonfigurasi', portalReady() ? 'alamat + kunci aplikasi tersimpan di perangkat ini' : 'konfigurasi portal belum lengkap'); save(); toast(portalReady() ? 'Portal tersambung di perangkat ini.' : 'Konfigurasi portal belum lengkap.'); };
   var __pc = $('#portal-clear'); if (__pc) __pc.onclick = function () { try { localStorage.removeItem('rgc-portal-url'); localStorage.removeItem('rgc-portal-key'); } catch (e) {} audit('Portal nota diputus', 'konfigurasi portal dihapus dari perangkat ini'); save(); pengaturanCat = 'set-portal'; renderApp(); toast('Portal diputus dari perangkat ini.'); };
   showSetCat(document.getElementById(pengaturanCat) ? pengaturanCat : 'set-toko');
@@ -2614,7 +2888,7 @@ function vPengaturan() {
   /* Simpan per-field: hanya field yang disentuh yang diubah, kategori
      tersembunyi tidak menimpa nilai baru dari perangkat lain. */
   var SET_FIELDS = {
-    'st-name': ['name', function (v) { return v.trim() || 'RGC Demo'; }, 'nama toko'],
+    'st-name': ['name', function (v) { return v.trim() || 'RGC POS'; }, 'nama toko'],
     'st-addr': ['address', function (v) { return v.trim(); }, 'alamat'],
     'st-header': ['headerNote', function (v) { return v.trim(); }, 'kepala struk'],
     'st-footer': ['footer', function (v) { return v.trim(); }, 'kaki struk'],
@@ -2643,38 +2917,47 @@ function vPengaturan() {
       if (so !== sn) chg.push(label + ' ' + so + ' → ' + sn);
       state.store[key] = val;
     }
+    if (el.dataset && el.dataset.feature) return; /* ditangani setFeature */
+    var __featKeys = ['lowStockWarn','showLunas','showPoints','showPromo','showDiskon'];
+    if (session.user.role !== 'Admin' && ((el.dataset && el.dataset.payset) || (SET_FIELDS[el.id] && __featKeys.indexOf(SET_FIELDS[el.id][0]) >= 0))) { toast('Pengaturan fitur hanya untuk Admin.'); renderApp(); return; }
     if (el.dataset && el.dataset.payset) setKey('payMethods', $$('[data-payset]').filter(function (c) { return c.checked; }).map(function (c) { return c.dataset.payset; }), 'metode bayar');
     else if (el.dataset && el.dataset.boldset) setKey('boldLines', $$('[data-boldset]').filter(function (c) { return c.checked; }).map(function (c) { return c.dataset.boldset; }), 'baris tebal struk');
     else if (SET_FIELDS[el.id]) { var f = SET_FIELDS[el.id]; setKey(f[0], f[1](el.value), f[2]); }
     else return;
+    /* Saklar lama di kategori lain tetap satu sumber dengan Fitur On/Off. */
+    var __f = ensureFeatures(state.store);
+    __f.poin = !!state.store.showPoints; __f.promo = !!state.store.showPromo; __f.diskon = !!state.store.showDiskon;
+    __f.peringatanStok = !!state.store.lowStockWarn; __f.kotakLunas = !!state.store.showLunas;
+    __f.split = (state.store.payMethods || []).indexOf('Split') >= 0;
+    __f.hutang = (state.store.payMethods || []).indexOf('Hutang') >= 0;
     state.store.logoOn = false; state.store.logo = ''; state.store.logoRaster = '';
-    state.store.settingsUpdatedAt = Date.now();
+    state.store.settingsUpdatedAt = Math.max(Date.now(), (state.store.settingsUpdatedAt || 0) + 1);
     try { localStorage.setItem('rgc-settings-backup', JSON.stringify(state.store)); } catch (e) {}
     if (ev.type === 'change' && chg.length) audit('Ubah pengaturan', chg.join(' · '));
     save();
   }
   $$('#main input, #main select, #main textarea').forEach(function(el){ el.addEventListener('change', saveSettings); el.addEventListener('input', saveSettings); });
   if (window.rgcNative && window.rgcNative.appVersion) window.rgcNative.appVersion().then(function(v){ var e=$('#st-version'); if(e) e.textContent='v'+v; }); var __cu=$('#st-checkupdate'); if(__cu) __cu.onclick=function(){ var m=$('#st-updatemsg'); if(window.rgcNative && window.rgcNative.checkUpdate){ m.textContent='Mengecek…'; window.rgcNative.checkUpdate().then(function(r){ var ver=(r&&r.version)||($('#st-version')?$('#st-version').textContent.replace(/^v/,''):''); m.textContent = (r&&r.error) ? 'Gagal cek: '+r.error : (r&&r.update&&r.update!==ver ? 'Ada versi baru v'+r.update+' — mengunduh otomatis, tutup-buka aplikasi untuk memasang.' : 'Sudah versi terbaru v'+ver+'.'); }).catch(function(){ m.textContent='Gagal cek pembaruan.'; }); } else m.textContent='Web selalu versi terbaru — refresh halaman.'; };
-  var __t2 = $('#st-test2'); if (__t2) __t2.onclick = function () { $('#st-test').click(); };
-  $('#st-test').onclick = function () {
+  var __t2 = $('#st-test2'); if (__t2) __t2.onclick = function () { var __t = $('#st-test'); if (__t) __t.click(); };
+  var __sttest = $('#st-test'); if (__sttest) __sttest.onclick = function () {
     showReceipt(state.txs[0] || { id: 'TES', ts: Date.now(), cashier: session.user.name, customer: '', lines: [{ name: 'Tes cetak', unit: 'piece', qty: 1, price: 1000, cost: 0 }], subtotal: 1000, discount: 0, total: 1000, paid: 1000, method: 'Tunai' });
   };
-  $('#st-backup').onclick = function () {
-    downloadFile('backup-rgc-demo-' + new Date().toISOString().slice(0,10) + '.json', JSON.stringify(state, null, 2), 'application/json'); try { localStorage.setItem('rgc-last-backup', String(Date.now())); } catch (e) {}
+  var __stbackup = $('#st-backup'); if (__stbackup) __stbackup.onclick = function () {
+    downloadFile('backup-rgc-pos-' + new Date().toISOString().slice(0,10) + '.json', JSON.stringify(state, null, 2), 'application/json'); try { localStorage.setItem('rgc-last-backup', String(Date.now())); } catch (e) {}
     audit('Unduh backup', 'backup JSON semua data'); save();
     toast('Backup semua data terunduh.');
   };
-  $('#st-restore').onclick = function () { $('#st-restorefile').click(); };
-  $('#st-restorefile').onchange = function () {
+  var __strestore = $('#st-restore'); if (__strestore) __strestore.onclick = function () { var __rf = $('#st-restorefile'); if (__rf) __rf.click(); };
+  var __strestorefile = $('#st-restorefile'); if (__strestorefile) __strestorefile.onchange = function () {
     var f = this.files[0]; if (!f) return;
     f.text().then(function (txt) {
       try { var data = JSON.parse(txt); if (!data.products || !data.txs) throw new Error('format');
-        state = data; ['heldBills','cashOuts','purchases','cashEntries','suppliers','purchaseOrders','auditLog','debts'].forEach(function(k){ if(!state[k]) state[k]=[]; }); if (!state.cashStartAt) state.cashStartAt = Date.now(); cart = state.cartDraft || []; audit('Pulihkan backup', 'data diganti dari file backup'); save(); renderApp(); toast('Data dipulihkan dari backup.');
+        state = data; ['heldBills','cashOuts','purchases','cashEntries','suppliers','purchaseOrders','auditLog','debts'].forEach(function(k){ if(!state[k]) state[k]=[]; }); if (!state.cashStartAt) state.cashStartAt = Date.now(); if (!state.cashOffPeriods) state.cashOffPeriods = []; ensureFeatures(state.store); cart = state.cartDraft || []; audit('Pulihkan backup', 'data diganti dari file backup'); save(); renderApp(); toast('Data dipulihkan dari backup.');
       } catch (e) { toast('File backup tidak valid.'); }
     });
   };
   var __stad = $('#st-autodetect'); if (__stad) __stad.onclick = function () {
-    var box = $('#st-detected'); box.innerHTML = 'Mencari perangkat yang pernah terdeteksi…';
+    var box = $('#st-detected'); if (!box) return; box.innerHTML = 'Mencari perangkat yang pernah terdeteksi…';
     var jobs = [];
     if (navigator.bluetooth && navigator.bluetooth.getDevices) jobs.push(navigator.bluetooth.getDevices().then(function (ds) { return ds.map(function (d) { return 'Bluetooth: <b>' + esc(d.name || d.id) + '</b>'; }); }).catch(function(){ return []; }));
     if (navigator.usb && navigator.usb.getDevices) jobs.push(navigator.usb.getDevices().then(function (ds) { return ds.filter(function (d) { return !/keyboard|mouse|receiver|nemesis|umc|audio/i.test(d.productName || ''); }).map(function (d) { var n = d.productName || ('Vendor ' + d.vendorId); if (/micro-printer/i.test(n)) n = 'POS-58 (micro-printer)'; return 'USB: <b>' + esc(n) + '</b>'; }); }).catch(function(){ return []; }));
@@ -2696,22 +2979,23 @@ function vPengaturan() {
   };
   var __stusb = $('#st-usb'); if (__stusb) __stusb.onclick = connectUSBPrinter;
   var __streset = $('#st-reset'); if (__streset) __streset.onclick = function () {
-    if (!confirm('Reset semua data demo ke contoh awal?')) return;
-    state = seed(); cart = []; save(); renderApp(); toast('Data demo direset.');
+    if (!confirm('Reset semua data ke contoh awal?')) return;
+    state = seed(); cart = []; save(); renderApp(); toast('Data direset.');
   };
 }
 
 /* ---------------- split, retur, PO, opname, label, kas keluar ---------------- */
 function splitModal(t) {
-  var methods = ['Tunai','QRIS','Transfer','Hutang'];
+  if (!feat('split')) { toast('Fitur Split pembayaran sedang OFF di Pengaturan → Fitur On/Off.'); return; }
+  var methods = ['Tunai','QRIS','Transfer'].concat(feat('hutang') ? ['Hutang'] : []);
   function opts(sel){ return methods.map(function(m){ return '<option' + (m===sel?' selected':'') + '>' + m + '</option>'; }).join(''); }
   openModal('<h3>Split payment</h3><p class="msub">Total <b>' + C.fmtRp(t.total) + '</b>. Contoh: belanja Rp800.000, bawa tunai Rp500.000, sisanya hutang/transfer. Isi jumlah pertama, sisanya otomatis.</p>' +
     '<div class="formgrid"><div><label class="f">Metode 1</label><select class="inp" id="sp-m1" style="width:100%">' + opts('Tunai') + '</select></div>' +
     '<div><label class="f">Jumlah 1 (Rp)</label><input class="inp" id="sp-a1" type="number" inputmode="numeric" value="' + Math.round(t.total/2) + '"></div>' +
-    '<div><label class="f">Metode 2 (sisanya)</label><select class="inp" id="sp-m2" style="width:100%">' + opts('Hutang') + '</select></div>' +
+    '<div><label class="f">Metode 2 (sisanya)</label><select class="inp" id="sp-m2" style="width:100%">' + opts(feat('hutang') ? 'Hutang' : 'Transfer') + '</select></div>' +
     '<div><label class="f">Jumlah 2 (Rp, otomatis)</label><input class="inp" id="sp-a2" type="number" inputmode="numeric" value="' + (t.total - Math.round(t.total/2)) + '"></div>' +
     '<div class="full"><label class="f">Nama pelanggan (wajib bila ada bagian hutang)</label><select class="inp" id="sp-customer" style="width:100%">' +
-      '<option value="">Umum (tanpa nama)</option>' + state.customers.map(function(c){ return '<option' + (cartMeta.customer===c.name?' selected':'') + '>' + esc(c.name) + '</option>'; }).join('') + '</select></div></div>' +
+      '<option value="">Umum (tanpa nama)</option>' + (namaHutangSah() && !state.customers.some(function(c){ return c.name === cartMeta.customer; }) ? '<option selected>' + esc(cartMeta.customer) + '</option>' : '') + state.customers.filter(function(c){ return namaHutangSah(c.name); }).map(function(c){ return '<option' + (cartMeta.customer===c.name?' selected':'') + '>' + esc(c.name) + '</option>'; }).join('') + '</select></div></div>' +
     '<div class="modal-actions"><button class="btn ghost" id="sp-cancel">Batal</button><button class="btn" id="sp-go">Bayar split</button></div>');
   $('#sp-cancel').onclick = closeModal;
   $('#sp-a1').oninput = function(){ $('#sp-a2').value = Math.max(0, t.total - (Number(this.value) || 0)); };
@@ -2719,7 +3003,7 @@ function splitModal(t) {
     var a1 = Number($('#sp-a1').value) || 0, a2 = Number($('#sp-a2').value) || 0;
     if (a1 + a2 !== t.total) { toast('Jumlah split harus sama dengan total ' + C.fmtRp(t.total) + '.'); return; }
     var hutangPart = ($('#sp-m1').value === 'Hutang' ? a1 : 0) + ($('#sp-m2').value === 'Hutang' ? a2 : 0);
-    if (hutangPart > 0 && !$('#sp-customer').value) { toast('Ada bagian hutang — nama pelanggan wajib dipilih.'); return; }
+    if (hutangPart > 0 && !namaHutangSah($('#sp-customer').value)) { tolakHutangTanpaNama(); return; }
     cartMeta.customer = $('#sp-customer').value;
     cartMeta.split = [{ method: $('#sp-m1').value, amount: a1 }, { method: $('#sp-m2').value, amount: a2 }];
     cartMeta.method = 'Split'; closeModal();
@@ -2728,6 +3012,10 @@ function splitModal(t) {
   };
 }
 function checkoutSplit(t) {
+  if (!feat('split')) { toast('Fitur Split pembayaran sedang OFF di Pengaturan → Fitur On/Off.'); return; }
+  if (!feat('hutang') && (cartMeta.split || []).some(function (x) { return x.method === 'Hutang' && x.amount > 0; })) { toast('Fitur Hutang sedang OFF di Pengaturan → Fitur On/Off.'); return; }
+  var __hutangAwal = (cartMeta.split || []).filter(function(x){ return x.method === 'Hutang'; }).reduce(function(a,x){ return a + x.amount; }, 0);
+  if (__hutangAwal > 0 && !namaHutangSah()) return tolakHutangTanpaNama();
   cart.forEach(function (l) { var pr = findProduct(l.productId); if (pr && pr.trackStock) C.deduct(pr, { factor: l.factor }, l.qty); });
   var tx = { id: notaId(), ts: Date.now(), cashier: session.user.name, customer: cartMeta.customer,
     lines: JSON.parse(JSON.stringify(cart)), subtotal: t.subtotal, discount: t.discount, tax: t.tax, total: t.total, paid: t.total, method: 'Split', split: cartMeta.split };
@@ -2819,7 +3107,7 @@ function labelForm(p) {
   $('#lb-print').onclick = function () { $('#printarea').innerHTML = $('#labelbox').outerHTML; window.print(); };
 }
 function cashOutForm() {
-  if (!can('kas')) { toast('Kas keluar hanya untuk Admin, di dalam Pembukuan.'); return; }
+  if (!can('kas')) { toast(feat('kas') ? 'Kas keluar hanya untuk Admin, di dalam Pembukuan.' : 'Fitur Kas Masuk/Keluar sedang OFF di Pengaturan → Fitur On/Off.'); return; }
   openModal('<h3>Kas keluar</h3><p class="msub">Pengeluaran dari laci shift ini (mis. beli es, ongkir). Tercatat juga di Pembukuan → Kas, satu catatan saja.</p>' +
     '<div class="formgrid"><div><label class="f">Jumlah (Rp)</label><input class="inp" id="co-amount" type="number" inputmode="numeric"></div>' +
     '<div><label class="f">Kategori</label><select class="inp" id="co-cat" style="width:100%">' + ['Operasional','Belanja barang','Listrik','Gaji','Ambil pemilik','Ongkir','Lainnya'].map(function(c){ return '<option>' + c + '</option>'; }).join('') + '</select></div>' +
@@ -2838,10 +3126,11 @@ function cashOutForm() {
 
 
 /* ---- status sinkron: lokal dulu, Firestore saat config aktif ---- */
-var syncPending = false, syncTimer = null;
+var syncPending = false, syncTimer = null, syncGen = 0, syncFailed = false;
 function syncStatusText() {
   if (!window.RGC_FIREBASE_CONFIG) return 'Tersimpan di perangkat';
   if (!navigator.onLine) return syncPending ? 'Offline · menunggu sinkron' : 'Offline · data aman lokal';
+  if (syncFailed) return 'Belum tersinkron · mencoba lagi';
   return syncPending ? 'Menyinkronkan…' : 'Tersinkron';
 }
 var pushInFlight = false;
@@ -2850,6 +3139,9 @@ function queueSync() {
   if (!window.RGC_FIREBASE_CONFIG || !navigator.onLine) return;
   clearTimeout(syncTimer);
   syncTimer = setTimeout(function () {
+    /* Push sedang jalan: JANGAN dibuang. Edit yang masuk selagi push
+       dulu hilang dari antrean dan syncPending ditimpa false. */
+    if (pushInFlight) { queueSync(); return; }
     if (window.RGCFirestoreSync) window.RGCFirestoreSync(state);
   }, 800);
 }
@@ -2898,6 +3190,8 @@ function mergeAll(st, remote) {
   st.purchases = mergeByUpd(st.purchases, remote.purchases).filter(function (x) { return st.deletedPurchaseIds.indexOf(x.id) < 0; }).sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
   st.cashEntries = mergeByUpd(st.cashEntries, remote.cashEntries).filter(function (x) { return st.deletedCashIds.indexOf(x.id) < 0; });
   if (remote.cashStartAt) st.cashStartAt = st.cashStartAt ? Math.min(st.cashStartAt, remote.cashStartAt) : remote.cashStartAt;
+  var __cop = {}; (st.cashOffPeriods || []).concat(remote.cashOffPeriods || []).forEach(function (p) { if (p && p.from) { var k = p.from; if (!__cop[k] || (p.to && !__cop[k].to)) __cop[k] = p; } });
+  st.cashOffPeriods = Object.keys(__cop).map(function (k) { return __cop[k]; });
   st.purchaseOrders = mergeByUpd(st.purchaseOrders, remote.purchaseOrders);
   st.suppliers = mergeByUpd(st.suppliers, remote.suppliers);
   st.shifts = mergeByUpd(st.shifts, remote.shifts);
@@ -2907,7 +3201,7 @@ function mergeAll(st, remote) {
     (st.priceHistory || []).concat(remote.priceHistory).forEach(function (x) { ph[x.ts + '|' + x.product + '|' + x.unit + '|' + x.to] = x; });
     st.priceHistory = Object.keys(ph).map(function (k) { return ph[k]; }).sort(function (a, b) { return b.ts - a.ts; }).slice(0, 500);
   }
-  if (remote.rolePerms) st.rolePerms = remote.rolePerms;
+  if (remote.rolePerms && (remote.rolePermsUpdatedAt || 0) > (st.rolePermsUpdatedAt || 0)) { st.rolePerms = remote.rolePerms; st.rolePermsUpdatedAt = remote.rolePermsUpdatedAt; }
   st.seq = Math.max(st.seq || 0, remote.seq || 0);
   st.dataVersion = Math.max(st.dataVersion || 0, remote.dataVersion || 0);
   if (remote.realData) st.realData = true;
@@ -2915,6 +3209,7 @@ function mergeAll(st, remote) {
     var pm = st.store.printerMethod, th = st.store.theme;
     st.store = remote.store; st.store.printerMethod = pm; st.store.theme = th;
   }
+  ensureFeatures(st.store);
 }
 function firestoreUrl() {
   var cfg = window.RGC_FIREBASE_CONFIG;
@@ -2924,12 +3219,14 @@ function firestoreUrl() {
 window.RGCFirestoreSync = function (st) {
   var cfg = window.RGC_FIREBASE_CONFIG; if (!cfg || pushInFlight) return;
   pushInFlight = true;
+  var genAwal = syncGen;
   var url = firestoreUrl();
   fetch(url).then(function (r) { return r.ok ? r.json() : null; }).then(function (doc) {
     if (doc && doc.fields && doc.fields.stateJson) {
       try { mergeAll(st, JSON.parse(doc.fields.stateJson.stringValue)); } catch (e) {}
     }
     st.updatedAt = Date.now();
+    genAwal = syncGen; /* payload di bawah memuat state sampai detik ini */
     return fetch(url, { method: 'PATCH', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ fields: {
         stateJson: { stringValue: JSON.stringify(st) },
@@ -2937,10 +3234,19 @@ window.RGCFirestoreSync = function (st) {
       } }) });
   }).then(function (r) {
     if (!r || !r.ok) throw new Error('HTTP ' + (r && r.status));
-    pushInFlight = false; syncPending = false; refreshObjHash();
+    pushInFlight = false; syncFailed = false;
     try { localStorage.setItem(LS_KEY, JSON.stringify(st)); } catch (e) {}
+    if (syncGen !== genAwal) { queueSync(); return; } /* ada edit selagi push: kirim lagi */
+    syncPending = false; refreshObjHash();
     if (window.__syncToast) { toast(window.__syncToast); window.__syncToast = null; }
-  }).catch(function () { pushInFlight = false; syncPending = true; });
+  }).catch(function () {
+    pushInFlight = false; syncPending = true; syncFailed = true;
+    /* Gagal push (offline sesaat/HTTP) wajib coba lagi sendiri.
+       Dulu berhenti diam-diam: toast sudah bilang tersimpan, cloud
+       tidak pernah menerima, update berikutnya terlihat rollback. */
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(function () { if (navigator.onLine && !pushInFlight) window.RGCFirestoreSync(state); }, 5000);
+  });
 };
 function pullFirestore() {
   /* Jangan pull selagi edit lokal belum ter-push: itu sebab edit hilang. */
@@ -2951,10 +3257,15 @@ function pullFirestore() {
     if (!doc || !doc.fields || !doc.fields.stateJson) return;
     if (syncPending || pushInFlight) return; /* edit masuk selagi fetch */
     var remote = JSON.parse(doc.fields.stateJson.stringValue);
-    var before = JSON.stringify([state.products, state.customers, state.txs, state.debts, state.auditLog, state.users, state.store, state.rolePerms, state.heldBills, state.purchases, state.cashEntries]);
+    var snap = function (x) { return JSON.stringify([x.products, x.customers, x.txs, x.debts, x.auditLog, x.users, x.store, x.rolePerms, x.heldBills, x.purchases, x.cashEntries, x.deletedProdIds, x.deletedCustIds]); };
+    var before = snap(state), remoteSnap = snap(remote);
     mergeAll(state, remote);
-    var changed = JSON.stringify([state.products, state.customers, state.txs, state.debts, state.auditLog, state.users, state.store, state.rolePerms, state.heldBills, state.purchases, state.cashEntries]) !== before;
-    if (!changed) return;
+    var mergedSnap = snap(state);
+    /* Lokal lebih baru dari cloud (edit belum ter-push / habis update):
+       hasil merge WAJIB di-push balik, kalau tidak cloud tetap lama dan
+       perangkat lain menimpanya lagi = rollback. */
+    if (mergedSnap !== remoteSnap) queueSync();
+    if (mergedSnap === before) return;
     refreshObjHash();
     try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {}
     window.__custOpts = null;
@@ -2986,7 +3297,7 @@ window.addEventListener('popstate', function () {
   var mw = document.getElementById('modalwrap');
   if (mw && mw.classList.contains('open')) { mw.classList.remove('open'); history.pushState({ rgc: 1 }, ''); return; }
   if (session && view !== 'kasir') { view = 'kasir'; renderApp(); history.pushState({ rgc: 1 }, ''); return; }
-  openModal('<h3>Keluar dari RGC Demo?</h3><p class="msub">Keranjang dan data tersimpan aman di perangkat. Yakin mau keluar?</p>' +
+  openModal('<h3>Keluar dari RGC POS?</h3><p class="msub">Keranjang dan data tersimpan aman di perangkat. Yakin mau keluar?</p>' +
     '<div class="modal-actions"><button class="btn ghost" id="exit-no">Tetap di sini</button><button class="btn warn" id="exit-yes">Ya, keluar</button></div>');
   document.getElementById('exit-no').onclick = function () { closeModal(); history.pushState({ rgc: 1 }, ''); };
   document.getElementById('exit-yes').onclick = function () { closeModal(); history.back(); };
@@ -3001,13 +3312,13 @@ window.addEventListener('beforeinstallprompt', function (e) {
   var bar = document.createElement('div');
   bar.id = 'installbar';
   bar.style.cssText = 'position:fixed;left:14px;right:14px;bottom:86px;z-index:80;background:#0b1220;color:#fff;border-radius:16px;padding:16px;display:flex;gap:12px;align-items:center;box-shadow:0 14px 40px rgba(0,0,0,.35)';
-  bar.innerHTML = '<div style="flex:1"><b>Install RGC Demo di perangkat ini?</b><div style="color:#b9c7dd;font-size:13px;margin-top:3px">Jadi aplikasi layar penuh, tetap jalan offline, tidak hilang kena tombol Back.</div></div>' +
+  bar.innerHTML = '<div style="flex:1"><b>Install RGC POS beta 2.0.0 di perangkat ini?</b><div style="color:#b9c7dd;font-size:13px;margin-top:3px">Jadi aplikasi layar penuh, tetap jalan offline, tidak hilang kena tombol Back.</div></div>' +
     '<button class="btn" id="install-yes">Install</button><button class="btn ghost" id="install-no" style="color:#fff;border-color:#445">Nanti</button>';
   document.body.appendChild(bar);
   document.getElementById('install-yes').onclick = function () { bar.remove(); deferredInstall.prompt(); deferredInstall.userChoice.then(function () { deferredInstall = null; }); };
   document.getElementById('install-no').onclick = function () { bar.remove(); localStorage.setItem('rgc-install-dismissed', '1'); };
 });
-window.addEventListener('appinstalled', function () { var b = document.getElementById('installbar'); if (b) b.remove(); toast('RGC Demo terinstall. Buka dari ikon di layar utama.'); });
+window.addEventListener('appinstalled', function () { var b = document.getElementById('installbar'); if (b) b.remove(); toast('RGC POS terinstall. Buka dari ikon di layar utama.'); });
 
 /* Shortcut bisa diedit: tersimpan per perangkat */
 var SC_DEFAULT = { dashboard:'Alt+D', kasir:'Alt+K', barang:'Alt+B', pelanggan:'Alt+P', hutang:'Alt+H', pembukuan:'Alt+A', laporan:'Alt+L', karyawan:'Alt+Y', pengaturan:'Alt+G', shortcut:'Alt+S', cari:'F2', bayar:'F9', riwayat:'Alt+R', kosongkan:'Alt+X', tahan:'Alt+T', gantipelanggan:'Alt+U', scan:'Alt+C', refresh:'Alt+F', tema:'Alt+M', barangbaru:'Alt+N', pelangganbaru:'Alt+J', karyawanbaru:'Alt+W', gantikasir:'Alt+Q', keluar:'Alt+O' };
@@ -3022,22 +3333,22 @@ document.addEventListener('keydown', function (e) {
     if (mw && mw.classList.contains('open')) { e.preventDefault(); closeModal(); return; }
   }
   /* Semua bisa keyboard: Alt+1..8 pindah menu, F2 cari, F9 bayar, Ctrl+Enter tombol utama popup */
-  if (window.__scCapture) { e.preventDefault(); var combo = comboOf(e); if (combo && combo.indexOf('+') >= 0 || /^F\d+$/.test(combo)) { var m = scMap(); var winBlock = ['Ctrl+C','Ctrl+V','Ctrl+X','Ctrl+Z','Ctrl+Y','Ctrl+A','Ctrl+S','Ctrl+P','Ctrl+F','Ctrl+T','Ctrl+W','Ctrl+R','Ctrl+N','Alt+Tab','Alt+F4','F5','F11','F12','Ctrl+Alt+Delete']; if (winBlock.indexOf(combo) >= 0) { toast('Shortcut ' + combo + ' bentrok dengan Windows/Chrome — pilih kombinasi lain.'); return; } var bentrok = Object.keys(m).filter(function(k){ return k !== window.__scCapture && m[k] === combo; })[0]; if (bentrok) { toast('Shortcut ' + combo + ' sudah dipakai untuk ' + bentrok + ' — pilih kombinasi lain.'); return; } m[window.__scCapture] = combo; localStorage.setItem('rgc-shortcuts', JSON.stringify(m)); window.__scCapture = null; toast('Shortcut diganti jadi ' + combo + '.'); renderApp(); } return; }
-  if (session) {
+  if (window.__scCapture && isPcShortcutDevice()) { e.preventDefault(); var combo = comboOf(e); if (combo && combo.indexOf('+') >= 0 || /^F\d+$/.test(combo)) { var m = scMap(); var winBlock = ['Ctrl+C','Ctrl+V','Ctrl+X','Ctrl+Z','Ctrl+Y','Ctrl+A','Ctrl+S','Ctrl+P','Ctrl+F','Ctrl+T','Ctrl+W','Ctrl+R','Ctrl+N','Alt+Tab','Alt+F4','F5','F11','F12','Ctrl+Alt+Delete']; if (winBlock.indexOf(combo) >= 0) { toast('Shortcut ' + combo + ' bentrok dengan Windows/Chrome — pilih kombinasi lain.'); return; } var bentrok = Object.keys(m).filter(function(k){ return k !== window.__scCapture && m[k] === combo; })[0]; if (bentrok) { toast('Shortcut ' + combo + ' sudah dipakai untuk ' + bentrok + ' — pilih kombinasi lain.'); return; } m[window.__scCapture] = combo; localStorage.setItem('rgc-shortcuts', JSON.stringify(m)); window.__scCapture = null; toast('Shortcut diganti jadi ' + combo + '.'); renderApp(); } return; }
+  if (session && isPcShortcutDevice()) {
     var sc = scMap(), comboNow = comboOf(e);
     var dests = ['dashboard','kasir','barang','pelanggan','hutang','pembukuan','laporan','karyawan','pengaturan','shortcut','riwayat'];
     for (var di = 0; di < dests.length; di++) { if (sc[dests[di]] === comboNow) { e.preventDefault(); if (dests[di] === 'pembukuan' && !can('pembukuan')) { toast('Pembukuan hanya untuk Admin.'); return; } if (dests[di] === 'shortcut') { if (!(can('pengaturan') || can('shortcut'))) return; closeModal(); view = 'pengaturan'; pengaturanCat = 'set-shortcut'; renderApp(); window.scrollTo(0, 0); return; } if (dests[di] === 'pengaturan' && !(can('pengaturan') || can('shortcut'))) return; if (!can(dests[di]) && dests[di] !== 'pengaturan') return; closeModal(); view = dests[di]; renderApp(); window.scrollTo(0, 0); return; } }
   }
-  if (e.altKey && /^[1-9]$/.test(e.key) && session) {
+  if (e.altKey && /^[1-9]$/.test(e.key) && session && isPcShortcutDevice()) {
     var items = NAV.filter(function (n) { return n[0] === 'pengaturan' ? (can('pengaturan') || can('shortcut')) : can(n[0]); });
     var it = items[Number(e.key) - 1];
     if (it) { e.preventDefault(); view = it[0]; renderApp(); window.scrollTo(0, 0); }
     return;
   }
-  if (comboOf(e) === scMap().cari) { e.preventDefault(); var f2 = $('#kasirsearch') || $('#barangsearch') || document.querySelector('#main input'); if (f2) { f2.focus(); f2.select && f2.select(); } return; }
+  if (isPcShortcutDevice() && comboOf(e) === scMap().cari) { e.preventDefault(); var f2 = $('#kasirsearch') || $('#barangsearch') || document.querySelector('#main input'); if (f2) { f2.focus(); f2.select && f2.select(); } return; }
   var __scActs = { kosongkan:'#btnclearcart', tahan:'#btnholdbill', gantipelanggan:'#btndelcustomer', scan:'#btnscan', refresh:'#btnrefresh', tema:'#btntheme', barangbaru:'#btnaddprod', pelangganbaru:'#btnaddcust', karyawanbaru:'#btnadduser', gantikasir:'#btnswitch', keluar:'#btnlogout' };
-  for (var __k in __scActs) { if (comboOf(e) === scMap()[__k]) { var __b = $(__scActs[__k]); if (__b) { e.preventDefault(); __b.click(); return; } } }
-  if (comboOf(e) === scMap().bayar && view === 'kasir' && !(mw && mw.classList.contains('open'))) { e.preventDefault(); var bp = $('#btnpay'); if (bp && !bp.disabled) bp.click(); return; }
+  for (var __k in __scActs) { if (isPcShortcutDevice() && comboOf(e) === scMap()[__k]) { var __b = $(__scActs[__k]); if (__b) { e.preventDefault(); __b.click(); return; } } }
+  if (isPcShortcutDevice() && comboOf(e) === scMap().bayar && view === 'kasir' && !(mw && mw.classList.contains('open'))) { e.preventDefault(); var bp = $('#btnpay'); if (bp && !bp.disabled) bp.click(); return; }
   if (e.ctrlKey && e.key === 'Enter' && mw && mw.classList.contains('open')) {
     e.preventDefault();
     var prim = mw.querySelector('#modalbox .modal-actions .btn:not(.ghost)') || mw.querySelector('#modalbox .btn:not(.ghost)');
@@ -3093,7 +3404,7 @@ document.addEventListener('keydown', function (e) {
 pullFirestore();
 /* Peringatan bulanan untuk Admin: unduh backup data (Pengaturan → Data & Backup). */
 setTimeout(function () {
-  if (!session || session.user.role !== 'Admin') return;
+  if (!session || session.user.role !== 'Admin' || !feat('backupBulanan')) return;
   var last = Number(localStorage.getItem('rgc-last-backup') || 0);
   if (Date.now() - last > 30 * 86400000) {
     openModal('<h3>Backup data bulanan</h3><p class="msub">' +
@@ -3103,7 +3414,7 @@ setTimeout(function () {
       '<button class="btn" id="bk-now">Unduh backup sekarang</button></div>');
     $('#bk-later').onclick = closeModal;
     $('#bk-now').onclick = function () {
-      downloadFile('backup-rgc-demo-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify(state, null, 2), 'application/json');
+      downloadFile('backup-rgc-pos-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify(state, null, 2), 'application/json');
       try { localStorage.setItem('rgc-last-backup', String(Date.now())); } catch (e) {}
       closeModal(); toast('Backup data terunduh.');
     };
