@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>RGC Demo v1.0.12 — Web POS Toko Sembako & Grosir</title>
+<title>RGC Demo v1.0.13 — Web POS Toko Sembako & Grosir</title>
 <meta name="description" content="RGC Demo: web POS profesional dengan stok multi-satuan, scanner barcode, role karyawan, buku hutang, laporan, dan cetak struk Bluetooth tanpa dialog. RG Studio @ryanreynaldy">
 <meta name="theme-color" content="#0b1220">
 <link rel="manifest" href="manifest.json">
@@ -541,6 +541,41 @@ body.dark .prod{background:#182439;color:var(--txt)}
 .rwtab.on .rwcount{background:rgba(255,255,255,.25)}
 body.dark .rwtab{background:#182439;color:var(--txt)}
 body.dark .rwtab.on{background:#0b7a55;color:#fff}
+
+/* ===== 1.0.13 Kasir kembali kesepakatan Ryan: cari lewat popup,
+   keranjang tampil penuh satu layar, TANPA grid barang.
+   Blok ini paling akhir supaya menang dari override 1.0.12. ===== */
+body.kasirlock .kasir{display:flex!important;flex-direction:column;gap:10px;flex:1;min-height:0;height:auto!important}
+body.kasirlock .kasir>div:first-child{display:block;flex:none;min-height:0;min-width:0}
+body.kasirlock .prodgrid{display:none!important}
+body.kasirlock .searchbar{margin-bottom:0;flex-wrap:nowrap}
+body.kasirlock .searchbar .grow{flex:1 1 auto;min-width:0}
+body.kasirlock .cart{flex:1;width:100%!important;max-width:none;min-height:0;max-height:none;position:static;overflow:hidden}
+body.kasirlock #cartbox{height:100%;min-height:0}
+body.kasirlock #searchpop{max-height:min(55vh,520px)}
+@media(max-width:599px){
+ body.kasirlock .main{padding:10px 10px 78px!important}
+ body.kasirlock .searchbar{flex-wrap:wrap}
+ body.kasirlock .searchbar .grow{flex:1 1 100%}
+ body.kasirlock #btnscan{flex:1;justify-content:center}
+ body.kasirlock .cart{padding:11px 12px}
+}
+@media(max-height:540px) and (min-width:600px){
+ body.kasirlock .searchbar{flex-wrap:nowrap}
+ body.kasirlock .cart{padding:8px 12px}
+}
+/* 1.0.13 Pembukuan + Kas (Admin saja) */
+.bookrow{display:flex;gap:14px;align-items:flex-start;padding:13px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.bookrow:last-child{border-bottom:0}
+.bookline{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;padding:12px;border:1.5px solid var(--line);border-radius:14px;margin-bottom:10px;background:var(--card,#fff)}
+.bookline .inp{width:100%}
+.bookline .bl-del{margin-top:26px}
+body.dark .bookline{background:#182439}
+@media(max-width:700px){
+ .bookline>div{flex:1 1 42%!important;width:auto!important}
+ .bookline>div:first-child{flex:1 1 100%!important}
+ .bookrow{gap:9px}
+}
 </style>
 </head>
 <body>
