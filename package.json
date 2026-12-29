@@ -11,9 +11,7 @@
     "nsis": {
       "allowToChangeInstallationDirectory": true,
       "artifactName": "RGC-POS-beta-2.0.0-setup.exe",
-      "installerIcon": "build/icon.png",
-      "oneClick": false,
-      "uninstallerIcon": "build/icon.png"
+      "oneClick": false
     },
     "portable": {
       "artifactName": "RGC-POS-beta-2.0.0-portable.exe"
