@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>RGC Demo v1.0.10 — Web POS Toko Sembako & Grosir</title>
+<title>RGC Demo v1.0.11 — Web POS Toko Sembako & Grosir</title>
 <meta name="description" content="RGC Demo: web POS profesional dengan stok multi-satuan, scanner barcode, role karyawan, buku hutang, laporan, dan cetak struk Bluetooth tanpa dialog. RG Studio @ryanreynaldy">
 <meta name="theme-color" content="#0b1220">
 <link rel="manifest" href="manifest.json">
@@ -66,6 +66,9 @@ a{color:var(--blue)}
 .btn.dark{background:var(--ink)}.btn.warn{background:var(--amber);color:#3a2a02}.btn.danger{background:var(--red)}
 .btn.sm{padding:8px 13px;font-size:13.5px;border-radius:10px}
 .btn.block{width:100%}
+.sckey{font:600 11px/1.5 ui-monospace,Consolas,monospace;background:rgba(127,140,160,.18);border:1px solid rgba(127,140,160,.45);border-bottom-width:2px;border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:1px;white-space:nowrap}
+body.side-min .sckey{display:none}
+@media(max-width:700px){.sckey{display:none}}
 .main{margin-left:248px;padding:26px 30px 60px;max-width:1440px}
 .topbar{display:flex;align-items:center;gap:16px;margin-bottom:22px;flex-wrap:wrap}
 .topbar h2{margin:0;font-size:27px;letter-spacing:-.4px}
@@ -420,6 +423,40 @@ body.dark .receipt{background:#fffdf4!important;color:#1c2433!important}
  .kpi .val{font-size:17px}
  .topbar h2{font-size:19px}
  .methods{grid-template-columns:repeat(2,1fr)}
+}
+/* Barang & Stok layar sempit: satu barang satu blok, Edit/Hapus selalu
+   terlihat tanpa geser tabel ke kanan (QC visual 1.0.11). */
+@media(max-width:900px){
+ .tblwrap:has(.barang-table){overflow:visible}
+ .barang-table{min-width:0!important}
+ .barang-table .barang-head{display:none}
+ .barang-table,.barang-table tbody,.barang-table tr,.barang-table td{display:block;width:100%}
+ .barang-table tbody tr{padding:13px 2px;border-bottom:1px solid var(--line)}
+ .barang-table tbody tr:last-child{border-bottom:0}
+ .barang-table td{border:0;padding:3px 0}
+ .barang-table td:first-child{font-size:16px}
+ .barang-table td:last-child{padding-top:9px;white-space:normal!important}
+ .barang-table td:last-child .btn{min-width:92px;min-height:42px}
+}
+/* Landscape pendek (HP miring): semua tombol kasir muat satu layar. */
+@media(max-height:520px) and (min-width:600px){
+ .sidebar{padding:10px 12px}
+ .sidebar .logo{margin-bottom:6px}
+ .nav button{padding:5px 9px;font-size:13px}
+ .side-foot{padding-top:6px}
+ .side-foot .who{display:none}
+ body.kasirlock .main{padding:6px 10px}
+ body.kasirlock .topbar{margin-bottom:4px}
+ body.kasirlock .topbar h2{font-size:19px}
+ body.kasirlock .searchbar{margin-bottom:5px}
+ body.kasirlock .cart{padding:8px 12px}
+ body.kasirlock .cart h3{margin:0 0 3px;font-size:16px}
+ body.kasirlock .totrow{padding:2px 0}
+ body.kasirlock .totrow.grand{font-size:17px;padding:3px 0}
+ body.kasirlock #btnpay{padding:7px!important;font-size:15px!important}
+ body.kasirlock #cartbox>div:last-child{margin-top:5px!important}
+ body.kasirlock #cartbox>div:last-child .btn{min-height:34px;padding:5px 3px;font-size:12.5px}
+ .sckey{font-size:9.5px;padding:0 4px}
 }
 </style>
 </head>

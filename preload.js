@@ -1,8 +1,2 @@
 const { contextBridge, ipcRenderer } = require('electron');
-
-contextBridge.exposeInMainWorld('rgcNative', {
-  printSilent: (html) => ipcRenderer.invoke('print-silent', html),
-  printerInfo: () => ipcRenderer.invoke('printer-info'),
-  checkUpdate: () => ipcRenderer.invoke('check-update'),
-  appVersion: () => ipcRenderer.invoke('app-version'),
-});
+contextBridge.exposeInMainWorld('rgcNative', { printSilent: (html) => ipcRenderer.invoke('print-silent', html), printRaw: (base64, paper) => ipcRenderer.invoke('print-raw', base64, paper), checkUpdate: () => ipcRenderer.invoke('check-update'), appVersion: () => ipcRenderer.invoke('app-version'), printerInfo: () => ipcRenderer.invoke('printer-info') });
