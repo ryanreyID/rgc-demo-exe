@@ -4,7 +4,7 @@
     "appId": "id.rgstudio.rgcdemo",
     "files": [
       "main.js",
-        "preload.js",
+      "preload.js",
       "app/**/*",
       "package.json"
     ],
@@ -44,7 +44,7 @@
     "dist:win": "electron-builder --win nsis portable --x64 --publish never",
     "start": "electron ."
   },
-  "version": "1.0.11",
+  "version": "1.0.12",
   "dependencies": {
     "electron-updater": "^6.3.9"
   }

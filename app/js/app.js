@@ -1,5 +1,5 @@
 /* RGC Demo — Web POS toko sembako & grosir
-   Versi: 1.0.11 (29 Des 2026) — perbaikan audit 1.0.10 satu batch (perintah Ryan)
+   Versi: 1.0.12 (29 Des 2026) — grid barang Kasir tampil lagi di kiri, keranjang di kanan
    Lisensi: RG Studio, creator @ryanreynaldy
    Struktur: js/core.js = logika murni (konversi stok, keranjang, hutang, struk ESC/POS) + test-core.js
              js/app.js  = UI + state (localStorage) + semua layar
@@ -44,7 +44,7 @@ function keepTx(t, debts) {
   return (debts || state.debts || []).some(function (d) { return C.debtRemaining(d) > 0 && String(d.note || '').split(' ')[0] === t.id; });
 }
 /* Label shortcut di kanan tombol fungsi, baca setting per perangkat. */
-function scLabel(key) { var v = (typeof scMap === 'function') ? scMap()[key] : ''; return v ? ' <kbd class="sckey">' + esc(v) + '</kbd>' : ''; }
+function scLabel(key, cls) { var v = (typeof scMap === 'function') ? scMap()[key] : ''; return v ? ' <kbd class="sckey' + (cls ? ' ' + cls : '') + '">' + esc(v) + '</kbd>' : ''; }
 
 /* ---------------- seed data demo ---------------- */
 function seed() {
@@ -209,7 +209,7 @@ function renderLogin() {
       '<div><b>Cetak tanpa dialog</b><span>Struk thermal Bluetooth ESC/POS, tanpa persetujuan print Chrome</span></div>' +
       '<div><b>Role karyawan</b><span>Admin, Manager, Kasir — username, shift, dan hak akses terpisah</span></div>' +
     '</div></div>' +
-    '<div class="login-foot">RGC Demo v1.0.11 · RG Studio · creator @ryanreynaldy · Demo presentasi — data contoh, bukan data toko asli</div></div>' +
+    '<div class="login-foot">RGC Demo v1.0.12 · RG Studio · creator @ryanreynaldy · Demo presentasi — data contoh, bukan data toko asli</div></div>' +
   '<div class="login-panel"><div class="login-card">' +
     '<h2>Masuk kasir</h2><p class="sub">Masukkan username dan password karyawan. Setiap penjualan tercatat atas nama karyawan yang bertugas.</p>' +
     '<label class="f">Username</label><input class="inp" id="login-user" placeholder="admin" value="admin" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other">' +
@@ -295,13 +295,13 @@ function renderApp() { var m0 = document.getElementById('main'); if (m0) m0.styl
   var sh = session.shift;
   $('#app').innerHTML =
   '<aside class="sidebar">' +
-    '<div class="logo"><div class="logo-mark">' + icon('M3 4h2l2.4 12.2a1.8 1.8 0 0 0 1.8 1.4h8.9a1.8 1.8 0 0 0 1.8-1.4L21.5 8H6M10 21h.01M18 21h.01') + '</div><div><b>RGC POS</b><small>Demo v1.0.11</small></div></div>' +
+    '<div class="logo"><div class="logo-mark">' + icon('M3 4h2l2.4 12.2a1.8 1.8 0 0 0 1.8 1.4h8.9a1.8 1.8 0 0 0 1.8-1.4L21.5 8H6M10 21h.01M18 21h.01') + '</div><div><b>RGC POS</b><small>Demo v1.0.12</small></div></div>' +
     '<nav class="nav">' + navItems.map(function (n) {
-      return '<button data-nav="' + n[0] + '" title="' + n[1] + '" class="' + (view === n[0] ? 'on' : '') + '">' + icon(n[2]) + '<span>' + n[1] + scLabel(n[0]) + '</span></button>';
+      return '<button data-nav="' + n[0] + '" title="' + n[1] + '" class="' + (view === n[0] ? 'on' : '') + '">' + icon(n[2]) + '<span>' + n[1] + '</span></button>';
     }).join('') + '</nav>' +
     '<div class="side-foot">' +
       '<div class="who"><span class="avatar" style="background:' + session.user.color + '">' + initials(session.user.name) + '</span><span style="flex:1"><b>' + esc(session.user.name) + '</b><span>' + session.user.role + '</span></span></div>' +
-      '<div style="display:flex;gap:8px;margin-top:14px"><button class="btn ghost sm" id="btnswitch" style="flex:1">Ganti kasir' + scLabel('gantikasir') + '</button><button class="btn ghost sm" id="btnlogout" style="flex:1">Keluar' + scLabel('keluar') + '</button></div>' +
+      '<div style="display:flex;gap:8px;margin-top:14px"><button class="btn ghost sm" id="btnswitch" style="flex:1">Ganti kasir</button><button class="btn ghost sm" id="btnlogout" style="flex:1">Keluar</button></div>' +
       (session.user.role === 'Admin' ? '<div style="margin-top:10px;font-size:12px;color:var(--mut)">Kasir online: ' : '<div style="display:none">') + state.users.filter(function(u){return Date.now()-(u.lastSeen||0)<180000;}).map(function(u){return esc(u.name);}).join(', ') + '</div>' +
     '</div></aside>' +
   '<main class="main" id="main"></main>' +
@@ -472,9 +472,19 @@ function flushTxQueue() {
     .catch(function(){});
 }
 window.addEventListener('online', flushTxQueue);
+/* Klasifikasi Riwayat Update: 5 tab gabungan saja (permintaan Ryan).
+   Kategori dicatat saat kejadian; entri lama tanpa kategori dikenali dari
+   nama aksinya yang nyata, yang tidak dikenal masuk Lainnya. */
+function auditCat(action) {
+  var a = String(action || '').toLowerCase();
+  if (/transaksi|struk|nota|bill|retur|kas keluar|diskon|promo|harga keranjang/.test(a)) return 'transaksi';
+  if (/barang|stok|purchase order/.test(a)) return 'barang';
+  if (/pelanggan|hutang|poin/.test(a)) return 'pelanggan';
+  return 'lainnya';
+}
 function audit(action, detail) {
   state.auditLog = state.auditLog || [];
-  state.auditLog.unshift({ id: uid('a'), ts: Date.now(), by: session ? cleanName(session.user.name) + ' (' + session.user.role + ')' : '-', action: action, detail: detail });
+  state.auditLog.unshift({ id: uid('a'), ts: Date.now(), by: session ? cleanName(session.user.name) + ' (' + session.user.role + ')' : '-', action: action, detail: detail, cat: auditCat(action) });
   if (state.auditLog.length > 500) state.auditLog = state.auditLog.slice(0, 500);
 }
 function downloadFile(name, content, type) {
@@ -497,7 +507,7 @@ function unitPrice(u){ return u.price; }
 function vKasir() { document.body.classList.add('kasirlock');
   $('#main').innerHTML = topbar('Kasir', 'Scan barcode, ketik nama barang, atau tap satuan yang dijual. Stok 0 tetap bisa dijual.', '<button class="btn ghost sm" id="btnrefresh">Refresh' + scLabel('refresh') + '</button>') +
   '<div class="kasir"><div>' +
-    '<div class="searchbar"><div class="grow" style="position:relative"><input class="inp" id="kasirsearch" placeholder="Cari nama barang / scan barcode…" value="' + esc(kasirQuery) + '" autocomplete="off"><div id="searchpop" style="display:none;position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:60;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 44px rgba(11,18,32,.22);max-height:55vh;overflow-y:auto;-webkit-overflow-scrolling:touch"></div></div>' +
+    '<div class="searchbar"><div class="grow" style="position:relative"><input class="inp" id="kasirsearch" placeholder="Cari nama barang / scan barcode…" value="' + esc(kasirQuery) + '" autocomplete="off" style="padding-right:58px">' + scLabel('cari', 'searchkey') + '<div id="searchpop" style="display:none;position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:60;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 44px rgba(11,18,32,.22);max-height:55vh;overflow-y:auto;-webkit-overflow-scrolling:touch"></div></div>' +
     '<button class="btn dark" id="btnscan">' + icon('M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z M12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z') + 'Scan kamera' + scLabel('scan') + '</button></div>' +
     '<div class="prodgrid" id="prodgrid"></div></div>' +
     '<div class="card cart" id="cartbox"></div></div>';
@@ -531,7 +541,7 @@ function vKasir() { document.body.classList.add('kasirlock');
       unitModal(findProduct(b.dataset.searchprod));
     }; });
   }
-  inp.oninput = function () { kasirQuery = inp.value; window.__searchSel = 0; clearTimeout(window.__sqT); window.__sqT = setTimeout(function () { showSearchPop(); paintSearchSel(); }, 350); };
+  inp.oninput = function () { kasirQuery = inp.value; window.__searchSel = 0; clearTimeout(window.__sqT); window.__sqT = setTimeout(function () { showSearchPop(); paintSearchSel(); renderProdGrid(); }, 350); };
   function paintSearchSel() {
     var rows = $$('[data-searchprod]');
     rows.forEach(function (r, i) { r.style.background = i === (window.__searchSel || 0) ? '#e6f4f1' : '#fff'; r.style.outline = i === (window.__searchSel || 0) ? '2px solid #0f766e' : 'none'; });
@@ -560,7 +570,7 @@ function vKasir() { document.body.classList.add('kasirlock');
     }
     var code = inp.value.trim();
     var p = findByBarcode(code);
-    if (p) { inp.value = ''; kasirQuery = ''; $('#searchpop').style.display = 'none'; unitModal(p); }
+    if (p) { inp.value = ''; kasirQuery = ''; $('#searchpop').style.display = 'none'; renderProdGrid(); unitModal(p); }
     else if (/^[0-9]{6,}$/.test(code)) toast('Barcode ' + code + ' belum terdaftar di master barang.');
     else { var m = searchMatches(code); if (m.length) { $('#searchpop').style.display = 'none'; unitModal(m[Math.min(window.__searchSel || 0, m.length - 1)]); } else showSearchPop(); }
   };
@@ -574,16 +584,27 @@ function vKasir() { document.body.classList.add('kasirlock');
     else { var m2 = $('#scanmsg'); if (m2) m2.textContent = 'Barcode ' + code + ' belum terdaftar — scan lagi atau tutup.'; toast('Barcode ' + code + ' belum terdaftar.'); }
   }); };
 }
-function renderProdGrid() { return; /* grid kasir dihapus, cari lewat popup */
-  var q = kasirQuery.toLowerCase();
-  var list = state.products.filter(function (p) { return (!kasirCat || p.category === kasirCat) && (!q || p.name.toLowerCase().indexOf(q) >= 0 || (p.barcode || '').indexOf(q) >= 0 || p.category.toLowerCase().indexOf(q) >= 0); });
-  $('#prodgrid').innerHTML = list.length ? list.map(function (p) {
-    var low = state.store.lowStockWarn && p.trackStock && p.stockBase <= p.minBase;
-    var u0 = C.sortedUnits(p)[0];
-    return '<button class="prod" data-prod="' + p.id + '" style="text-align:left;cursor:pointer;font:inherit">' + (p.photo ? '<img src="' + p.photo + '" alt="" style="width:100%;height:64px;object-fit:cover;border-radius:10px;margin-bottom:6px">' : '') + '<span class="cat">' + esc(p.category) + '</span><b>' + esc(p.name) + '</b>' +
-      '<div class="stock' + (low ? ' low' : '') + '">' + (p.trackStock ? 'Stok: ' + esc(C.stockText(p)) : 'Tanpa stok') + '</div>' +
-      '<div style="color:var(--mut);font-size:12.5px;margin-top:2px">mulai ' + C.fmtRp(u0.price) + ' / ' + esc(u0.name) + ' · ' + p.units.length + ' satuan ›</div></button>';
-  }).join('') : '<div class="card empty" style="grid-column:1/-1"><b>Barang tidak ditemukan</b>Coba kata kunci lain, atau tambah barang di menu Barang &amp; Stok.</div>';
+function renderProdGrid() {
+  var box = $('#prodgrid'); if (!box) return;
+  var q = (kasirQuery || '').trim().toLowerCase();
+  var list = state.products.filter(function (p) {
+    return (!kasirCat || p.category === kasirCat) &&
+      (!q || p.name.toLowerCase().indexOf(q) >= 0 || (p.barcode || '').toLowerCase().indexOf(q) >= 0);
+  });
+  /* Anti-lag: barang bisa 1.500+, render 60 pertama saja. Ketik di
+     pencarian untuk menyaring grid (popup pencarian tetap jalan). */
+  var shown = list.slice(0, 60);
+  box.innerHTML = (list.length > shown.length
+      ? '<div class="gridnote">Menampilkan ' + shown.length + ' dari ' + list.length + ' barang — ketik nama/barcode untuk menyaring.</div>' : '') +
+    (shown.length ? shown.map(function (p) {
+      var low = state.store.lowStockWarn && p.trackStock && p.stockBase <= p.minBase;
+      var u0 = C.sortedUnits(p)[0];
+      return '<button class="prod" data-prod="' + p.id + '" style="text-align:left;cursor:pointer;font:inherit">' +
+        (p.photo ? '<img src="' + p.photo + '" alt="" style="width:100%;height:64px;object-fit:cover;border-radius:10px;margin-bottom:6px">' : '') +
+        '<b>' + esc(p.name) + '</b>' +
+        '<div class="stock' + (low ? ' low' : '') + '">' + (p.trackStock ? 'Stok: ' + esc(C.stockText(p)) : 'Tanpa stok') + '</div>' +
+        '<div style="color:var(--mut);font-size:12.5px;margin-top:2px">mulai ' + C.fmtRp(u0.price) + ' / ' + esc(u0.name) + ' · ' + p.units.length + ' satuan ›</div></button>';
+    }).join('') : '<div class="card empty" style="grid-column:1/-1"><b>Barang tidak ditemukan</b>Coba kata kunci lain, atau tambah barang di menu Barang &amp; Stok.</div>');
   $$('[data-prod]').forEach(function (b) { b.onclick = function () { unitModal(findProduct(b.dataset.prod)); }; });
 }
 function unitModal(p) {
@@ -692,8 +713,8 @@ function renderCart() {
   (cartMeta.method === 'Split' ? '<div class="demo-note" style="margin:0 0 12px">Split payment: bayar gabungan dua metode, diatur saat klik Bayar.</div>' : '') +
   (cartMeta.method === 'Hutang' ? '<div class="demo-note" style="margin:0 0 12px">Masuk <b>Buku Hutang</b> atas nama pelanggan terpilih. Pilih pelanggan dulu ya.</div>' : '') +
   '<button class="btn block" id="btnpay" style="padding:15px;font-size:16.5px" ' + (cart.length ? '' : 'disabled') + '>Bayar ' + C.fmtRp(t.total) + scLabel('bayar') + '</button>' +
-  '<div style="display:flex;gap:8px;margin-top:9px"><button class="btn ghost sm" id="btnclearcart" style="flex:1">Kosongkan' + scLabel('kosongkan') + '</button><button class="btn ghost sm" id="btnholdbill" style="flex:1">Tahan bill' + scLabel('tahan') + '</button><button class="btn ghost sm" id="btndelcustomer" style="flex:1">Ganti pelanggan' + scLabel('gantipelanggan') + '</button>' +
-  '<div class="btn ghost sm" style="flex:1;text-align:center;cursor:default;pointer-events:none">' + esc(printerStatusText()) + '</div></div>';
+  '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;margin-top:9px"><button class="btn ghost sm" id="btnclearcart" style="min-width:0">Kosongkan' + scLabel('kosongkan') + '</button><button class="btn ghost sm" id="btnholdbill" style="min-width:0">Tahan bill' + scLabel('tahan') + '</button><button class="btn ghost sm" id="btndelcustomer" style="min-width:0">Ganti pelanggan' + scLabel('gantipelanggan') + '</button>' +
+  '<div class="btn ghost sm" style="min-width:0;text-align:center;cursor:default;pointer-events:none">' + esc(printerStatusText()) + '</div></div>';
   var ci = $('#cartitems'); if (ci) ci.scrollTop = ci.scrollHeight;
   $$('[data-inc]').forEach(function (b) { b.onclick = function () { cart[+b.dataset.inc].qty += 1; save(); renderCart(); var si = $('#kasirsearch'); if (si) si.focus(); }; });
   $$('[data-dec]').forEach(function (b) { b.onclick = function () { var l = cart[+b.dataset.dec]; l.qty -= 1; if (l.qty <= 0) cart.splice(+b.dataset.dec, 1); save(); renderCart(); var si = $('#kasirsearch'); if (si) si.focus(); }; });
@@ -1744,7 +1765,7 @@ function vLaporan() {
         return tr([esc(n), x.n, C.fmtRp(x.total)]); }).join('')) +
       '<h3>Per metode bayar</h3>' + tbl(['Metode','Total'], rows(byMethod, function(x){ return x; }).map(function(n){
         return tr([n, C.fmtRp(byMethod[n])]); }).join('')) +
-      '<p style="color:#64748f;font-size:12px">RGC Demo v1.0.11 · RG Studio · creator @ryanreynaldy</p></div>';
+      '<p style="color:#64748f;font-size:12px">RGC Demo v1.0.12 · RG Studio · creator @ryanreynaldy</p></div>';
     audit('Cetak laporan', rangeLabel + ' · omzet ' + C.fmtRp(omzet) + ' · ' + txs.length + ' transaksi'); save();
     window.print();
   };
@@ -1806,30 +1827,42 @@ function userForm(u) {
     save(); closeModal(); renderApp(); toast('Karyawan ' + name + ' tersimpan.');
   };
 }
+var riwayatTab = 'semua';
 function vRiwayat(){
   function detailHtml(d) {
-    return String(d || '').split(' · ').map(function (part) {
-      var i = part.indexOf(' → ');
-      if (i > 0) return esc(part.slice(0, i)) + ' → <b>' + esc(part.slice(i + 3)) + '</b>';
+    return String(d || '').split(' \u00b7 ').map(function (part) {
+      var i = part.indexOf(' \u2192 ');
+      if (i > 0) return esc(part.slice(0, i)) + ' \u2192 <b>' + esc(part.slice(i + 3)) + '</b>';
       return esc(part);
     }).join('<br>');
   }
-  $('#main').innerHTML = topbar('Riwayat Update','Siapa mengubah apa, yang diubah apa saja — lama → baru, semua terlihat.','') +
-    '<div class="card">' + ((state.auditLog || []).length
-      ? state.auditLog.slice(0, 500).map(function (x, i) {
+  var all = (state.auditLog || []).slice(0, 500);
+  var tabs = [['semua','Semua'],['transaksi','Transaksi & Struk'],['barang','Barang'],['pelanggan','Pelanggan & Hutang'],['lainnya','Lainnya']];
+  function catOf(x){ return x.cat || auditCat(x.action); }
+  var counts = { semua: all.length, transaksi: 0, barang: 0, pelanggan: 0, lainnya: 0 };
+  all.forEach(function(x){ counts[catOf(x)] = (counts[catOf(x)] || 0) + 1; });
+  if (riwayatTab !== 'semua' && !counts[riwayatTab]) riwayatTab = 'semua';
+  var shown = riwayatTab === 'semua' ? all : all.filter(function(x){ return catOf(x) === riwayatTab; });
+  var tabHtml = '<div class="rwtabs" role="tablist">' + tabs.filter(function(t){ return t[0] === 'semua' || counts[t[0]] > 0; }).map(function(t){
+    return '<button class="rwtab' + (riwayatTab === t[0] ? ' on' : '') + '" data-rwtab="' + t[0] + '" role="tab" aria-selected="' + (riwayatTab === t[0]) + '">' + t[1] + ' <span class="rwcount">' + counts[t[0]] + '</span></button>';
+  }).join('') + '</div>';
+  $('#main').innerHTML = topbar('Riwayat Update','Siapa mengubah apa, yang diubah apa saja \u2014 lama \u2192 baru, semua terlihat.','') + tabHtml +
+    '<div class="card">' + (shown.length
+      ? shown.map(function (x) {
           return '<div style="padding:11px 0;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:flex-start">' +
             '<div style="flex:1;min-width:0"><b>' + esc(x.action) + '</b>' +
             '<div style="line-height:1.65;margin-top:3px">' + detailHtml(x.detail) + '</div>' +
-            '<span style="color:var(--mut);font-size:13px">' + dateText(x.ts) + ' · oleh ' + esc(cleanBy(x.by)) + '</span></div>' +
-            '<button class="btn ghost sm" data-riwayat-detail="' + i + '" style="flex:none">Lihat detail</button></div>';
+            '<span style="color:var(--mut);font-size:13px">' + dateText(x.ts) + ' \u00b7 oleh ' + esc(cleanBy(x.by)) + '</span></div>' +
+            '<button class="btn ghost sm" data-riwayat-detail="' + esc(x.id || '') + '" style="flex:none">Lihat detail</button></div>';
         }).join('')
-      : 'Belum ada riwayat.') + '</div>';
+      : 'Belum ada riwayat di tab ini.') + '</div>';
+  $$('[data-rwtab]').forEach(function(b){ b.onclick = function(){ riwayatTab = b.dataset.rwtab; vRiwayat(); }; });
   $$('[data-riwayat-detail]').forEach(function (b) {
     b.onclick = function () {
-      var x = (state.auditLog || [])[Number(b.dataset.riwayatDetail)];
+      var x = all.filter(function(y){ return String(y.id || '') === b.dataset.riwayatDetail; })[0];
       if (!x) return;
       openModal('<h3>' + esc(x.action) + '</h3>' +
-        '<p class="msub">' + dateText(x.ts) + ' · oleh ' + esc(cleanBy(x.by)) + '</p>' +
+        '<p class="msub">' + dateText(x.ts) + ' \u00b7 oleh ' + esc(cleanBy(x.by)) + '</p>' +
         '<div style="line-height:1.8;font-size:15px">' + detailHtml(x.detail) + '</div>' +
         '<div class="modal-actions"><button class="btn" id="rw-close">Tutup</button></div>');
       $('#rw-close').onclick = closeModal;
@@ -1887,7 +1920,7 @@ function vPengaturan() {
   '<div class="card" id="set-savebar"><div class="demo-note" style="margin:0">Isi tulisan struk bebas ditambah apa pun. Tapi <b>layout fix per ukuran</b>: 58mm = 32 karakter, 80mm = 48 karakter, garis tepi terkunci dan tidak bisa dicustom. Tulisan yang melebihi lebar otomatis turun ke baris bawah di dalam batas itu.</div>' +
     '<div style="height:16px"></div>' +
     '<button class="btn ghost" id="st-test">Tes struk</button></div>' +
-  '<div class="card" id="set-versi"><h3>Versi & Pembaruan</h3><div class="csub">RGC Demo <span id="st-version">v1.0.11</span></div><button class="btn" id="st-checkupdate">Cek pembaruan</button> <span id="st-updatemsg" style="color:var(--mut)"></span></div>' +
+  '<div class="card" id="set-versi"><h3>Versi & Pembaruan</h3><div class="csub">RGC Demo <span id="st-version">v1.0.12</span></div><button class="btn" id="st-checkupdate">Cek pembaruan</button> <span id="st-updatemsg" style="color:var(--mut)"></span></div>' +
   '<div class="card" id="set-printer"><h3>Printer</h3><div class="csub">' + (window.rgcNative ? 'Aplikasi Windows: cetak diam ke printer Windows (POS-58 / Epson), tanpa pairing, tanpa dialog.' : androidPrinter ? 'Aplikasi Android: printer Bluetooth langsung (classic/SPP + BLE), tanpa dialog. Pasangkan printer dulu di Pengaturan Bluetooth HP/tablet.' : 'HP/tablet: printer Bluetooth langsung tanpa dialog.') + ' Kertas ' + (s.paper || '58') + 'mm.</div>' +
     (window.rgcNative ? '<p style="line-height:1.7;margin-top:0"><b>Printer Windows terdeteksi otomatis saat cetak.</b> Pastikan POS-58/Epson terpasang di Windows.</p><button class="btn" id="st-test2">Tes cetak</button><input type="hidden" id="st-method" value="browser"><input type="hidden" id="st-ip" value="' + esc(s.printerIp || '') + '">' :
     '<p style="line-height:1.7;margin-top:0"><b>Status: ' + esc(printerStatusText().replace('Printer: ', '')) + '</b></p>' +

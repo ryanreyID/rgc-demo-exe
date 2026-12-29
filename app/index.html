@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>RGC Demo v1.0.11 — Web POS Toko Sembako & Grosir</title>
+<title>RGC Demo v1.0.12 — Web POS Toko Sembako & Grosir</title>
 <meta name="description" content="RGC Demo: web POS profesional dengan stok multi-satuan, scanner barcode, role karyawan, buku hutang, laporan, dan cetak struk Bluetooth tanpa dialog. RG Studio @ryanreynaldy">
 <meta name="theme-color" content="#0b1220">
 <link rel="manifest" href="manifest.json">
@@ -208,11 +208,9 @@ video#scanvid{width:100%;border-radius:14px;background:#000;aspect-ratio:4/3;obj
 .cart{overflow-y:auto;max-height:100%;-webkit-overflow-scrolling:touch}
 @media(max-width:599px){.kasir{height:calc(100dvh - 210px);grid-template-rows:minmax(0,1fr) auto}.cart{position:static;max-height:42dvh}}
 
-/* Kasir: cari barang via popup, keranjang full layar */
-.kasir{grid-template-columns:1fr!important;height:calc(100dvh - 168px)}
-.prodgrid{display:none!important}
-.cart{width:100%}
-@media(max-width:599px){.kasir{height:calc(100dvh - 190px);grid-template-rows:auto minmax(0,1fr)}.cart{max-height:none}}
+/* 1.0.12: grid barang tampil lagi di kiri, keranjang di kanan.
+   Blok lama "cari via popup, keranjang full layar" (.prodgrid
+   display:none + kasir 1 kolom) adalah penyebab grid hilang. */
 
 input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 input[type=number]{-moz-appearance:textfield;appearance:textfield}
@@ -220,9 +218,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 /* Kasir rapat: cari nempel keranjang, judul kecil */
 .topbar h2{font-size:20px}
 .topbar{margin-bottom:12px}
-.kasir{display:flex!important;flex-direction:column;gap:10px;height:calc(100dvh - 120px)}
-.kasir>.cart{flex:1;min-height:0;width:100%}
-@media(max-width:599px){.kasir{height:calc(100dvh - 150px)}.topbar h2{font-size:18px}}
+@media(max-width:599px){.topbar h2{font-size:18px}}
 
 #cartbox{display:flex;flex-direction:column;height:100%}
 .cart{overflow:hidden!important}
@@ -458,6 +454,93 @@ body.dark .receipt{background:#fffdf4!important;color:#1c2433!important}
  body.kasirlock #cartbox>div:last-child .btn{min-height:34px;padding:5px 3px;font-size:12.5px}
  .sckey{font-size:9.5px;padding:0 4px}
 }
+
+/* ===== 1.0.12 Kasir: grid barang kiri + keranjang kanan selalu terlihat =====
+   Aturan final ini sengaja ditaruh paling akhir supaya menang dari
+   override lama yang bertumpuk. Pencarian/scan/popup satuan tidak berubah. */
+body.kasirlock .kasir{display:grid!important;grid-template-columns:minmax(0,1fr) clamp(320px,29vw,390px);gap:16px;align-items:stretch;flex:1;min-height:0;height:auto!important}
+body.kasirlock .kasir>div:first-child{display:flex;flex-direction:column;min-height:0;min-width:0}
+body.kasirlock .prodgrid{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;overflow-y:auto;flex:1;min-height:0;align-content:start;padding:2px 4px 8px 2px;-webkit-overflow-scrolling:touch}
+body.kasirlock .prodgrid .gridnote{grid-column:1/-1;color:var(--mut);font-size:12.5px;font-weight:650;padding:2px 2px 0}
+body.kasirlock .prod{min-width:0}
+body.kasirlock .prod b{overflow-wrap:anywhere}
+body.kasirlock .cart{width:auto!important;min-width:0;min-height:0;max-height:100%;position:static;overflow:hidden}
+body.kasirlock #cartbox{height:100%;min-height:0}
+@media(max-width:1240px){
+ body.kasirlock .kasir{grid-template-columns:minmax(0,1fr) clamp(300px,32vw,350px)}
+ body.kasirlock .prodgrid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+}
+@media(max-width:900px){
+ body.kasirlock .kasir{grid-template-columns:minmax(0,1fr) 292px;gap:12px}
+ body.kasirlock .prodgrid{grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px}
+ body.kasirlock .prod{padding:12px}
+}
+/* HP portrait: grid di atas (scroll sendiri), keranjang di bawah,
+   total + Bayar tetap terlihat; bottomnav tidak menutupi Bayar. */
+@media(max-width:599px){
+ body.kasirlock .main{padding:10px 10px 78px!important}
+ body.kasirlock .kasir{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(150px,38%) minmax(0,1fr);gap:10px}
+ body.kasirlock .searchbar{flex-wrap:nowrap;margin-bottom:8px}
+ body.kasirlock .searchbar .grow{flex:1 1 auto;min-width:0}
+ body.kasirlock .searchbar .btn{flex:none;padding:10px 12px}
+ body.kasirlock .prodgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ body.kasirlock .prod{padding:10px;border-radius:12px}
+ body.kasirlock .prod b{font-size:13.5px}
+ body.kasirlock .prod .stock{font-size:12px;margin-top:5px}
+ body.kasirlock .cart{padding:11px 12px;max-height:none}
+ body.kasirlock .cart h3{margin:0 0 4px;font-size:16px}
+ body.kasirlock .empty{padding:14px 8px}
+ body.kasirlock .totrow{padding:3px 0}
+ body.kasirlock .totrow.grand{font-size:18px;padding:6px 0}
+ body.kasirlock #btnpay{padding:11px!important;font-size:15.5px!important}
+ body.kasirlock #cartbox>div:last-child .btn{padding:7px 3px;font-size:12px;min-height:36px}
+}
+/* HP landscape pendek: tetap dua kolom, semua tombol muat. */
+@media(max-height:540px) and (min-width:600px){
+ body.kasirlock .kasir{grid-template-columns:minmax(0,1fr) 292px;gap:12px}
+ body.kasirlock .prodgrid{grid-template-columns:repeat(auto-fill,minmax(142px,1fr));gap:9px}
+ body.kasirlock .prod{padding:10px}
+ body.kasirlock .prod b{font-size:13.5px}
+ body.kasirlock .searchbar{flex-wrap:nowrap}
+ body.kasirlock .searchbar .grow{min-width:0}
+}
+body.dark .prod{background:#182439;color:var(--txt)}
+
+/* 1.0.12 shortcut: label di paling kanan di dalam tombol/field aksi,
+   bukan di menu sidebar (noise, koreksi Ryan 29 Des). */
+#btnpay,#btnclearcart,#btnholdbill,#btndelcustomer,#btnscan,#btnrefresh{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#btnpay .sckey,#btnclearcart .sckey,#btnholdbill .sckey,#btndelcustomer .sckey,#btnscan .sckey,#btnrefresh .sckey{margin-left:auto;flex:none}
+.searchbar .grow .searchkey{position:absolute;right:12px;top:50%;transform:translateY(-50%);margin:0;pointer-events:none;z-index:2}
+@media(max-width:700px){.searchbar .grow .searchkey{display:none}#kasirsearch{padding-right:15px!important}}
+
+/* 1.0.12 kasir sempit: cari tidak terjepit, tombol bawah tidak kepotong */
+@media(max-width:900px){
+ body.kasirlock .searchbar{flex-wrap:wrap}
+ body.kasirlock .searchbar .grow{flex:1 1 100%;min-width:0}
+ body.kasirlock #btnscan{flex:1;justify-content:center}
+ body.kasirlock #btnscan .sckey{margin-left:6px}
+}
+@media(max-height:540px) and (min-width:600px) and (max-width:900px){
+ body.kasirlock .topbar .pill:nth-of-type(2),body.kasirlock #btntheme{display:none}
+ body.kasirlock #btnscan{padding:6px 10px;min-height:36px}
+ body.kasirlock .searchbar{gap:6px}
+}
+#cartbox>div:last-child .btn{min-width:0;white-space:normal}
+
+@media(max-height:540px) and (min-width:600px){
+ body.kasirlock .empty{padding:8px 6px;font-size:13px;line-height:1.45}
+ body.kasirlock .empty b{font-size:14px;margin-bottom:2px}
+ body.kasirlock #cartitems{min-height:0!important}
+}
+
+/* 1.0.12 tab klasifikasi Riwayat Update: 5 tab gabungan, aktif jelas */
+.rwtabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.rwtab{border:1px solid var(--line);background:var(--card,#fff);color:var(--txt,#111);border-radius:999px;padding:9px 14px;font:inherit;font-weight:600;cursor:pointer;min-height:40px}
+.rwtab.on{background:#0b7a55;border-color:#0b7a55;color:#fff}
+.rwcount{display:inline-block;min-width:22px;text-align:center;background:rgba(127,127,127,.18);border-radius:999px;padding:1px 7px;font-size:12px;margin-left:4px}
+.rwtab.on .rwcount{background:rgba(255,255,255,.25)}
+body.dark .rwtab{background:#182439;color:var(--txt)}
+body.dark .rwtab.on{background:#0b7a55;color:#fff}
 </style>
 </head>
 <body>
