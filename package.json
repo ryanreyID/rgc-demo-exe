@@ -11,25 +11,31 @@
     "nsis": {
       "allowToChangeInstallationDirectory": true,
       "artifactName": "RGC-POS-beta-2.0.0-setup.exe",
-      "oneClick": false
+      "installerIcon": "build/icon.png",
+      "oneClick": false,
+      "uninstallerIcon": "build/icon.png"
     },
     "portable": {
       "artifactName": "RGC-POS-beta-2.0.0-portable.exe"
     },
     "productName": "RGC POS",
+    "publish": [
+      {
+        "owner": "ryanreyID",
+        "provider": "github",
+        "repo": "rgc-demo-exe"
+      }
+    ],
     "win": {
+      "icon": "build/icon.png",
       "target": [
         "nsis",
         "portable"
       ]
-    },
-    "publish": [
-      {
-        "provider": "github",
-        "owner": "ryanreyID",
-        "repo": "rgc-demo-exe"
-      }
-    ]
+    }
+  },
+  "dependencies": {
+    "electron-updater": "^6.3.9"
   },
   "description": "RGC POS beta 2.0.0 \u2014 Web POS Toko Sembako & Grosir (Windows). RG Studio @ryanreynaldy",
   "devDependencies": {
@@ -42,10 +48,8 @@
   "productName": "RGC POS",
   "scripts": {
     "dist:win": "electron-builder --win nsis portable --x64 --publish never",
+    "postinstall": "node -e \"const fs=require('fs');const b=Buffer.from(fs.readFileSync('build/icon.b64','utf8').replace(/\\s/g,''),'base64');fs.mkdirSync('build',{recursive:true});for(const f of ['build/icon.png','app/icon.png','app/icon-512.png','app/icon-192.png','app/icon-180.png'])fs.writeFileSync(f,b);console.log('Ikon RGC POS hijau gelap terpasang',b.length,'byte')\"",
     "start": "electron ."
   },
-  "version": "2.0.0-beta",
-  "dependencies": {
-    "electron-updater": "^6.3.9"
-  }
+  "version": "2.0.0-beta"
 }

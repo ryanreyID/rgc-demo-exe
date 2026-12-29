@@ -267,7 +267,7 @@ function renderLogin() {
   if (!loginPick) loginPick = state.users[0].id;
   $('#login').innerHTML =
   '<div class="login-brand"><div>' +
-    '<div class="logo"><div class="logo-mark">' + icon('M3 4h2l2.4 12.2a1.8 1.8 0 0 0 1.8 1.4h8.9a1.8 1.8 0 0 0 1.8-1.4L21.5 8H6M10 21h.01M18 21h.01') + '</div><div><b>RGC POS</b><small>Web POS Toko Sembako &amp; Grosir beta 2.0.0</small></div></div>' +
+    '<div class="logo"><div class="logo-mark"><img src="icon.png" alt="RGC POS"></div><div><b>RGC POS</b><small>Web POS Toko Sembako &amp; Grosir beta 2.0.0</small></div></div>' +
     '<div style="height:44px"></div><h1>Kasir cepat.<br>Stok <em>multi-satuan</em><br>selalu klop.</h1>' +
     '<p>Jual rokok per piece, bungkus, press, sampai tubal — gula per kilo atau karung — stok berkurang otomatis sesuai konversi, tampil dalam semua satuan.</p>' +
     '<div style="height:26px"></div><div class="feat">' +
@@ -365,7 +365,7 @@ function renderApp() { var m0 = document.getElementById('main'); if (m0) m0.styl
   var sh = session.shift;
   $('#app').innerHTML =
   '<aside class="sidebar">' +
-    '<div class="logo"><div class="logo-mark">' + icon('M3 4h2l2.4 12.2a1.8 1.8 0 0 0 1.8 1.4h8.9a1.8 1.8 0 0 0 1.8-1.4L21.5 8H6M10 21h.01M18 21h.01') + '</div><div><b>RGC POS</b><small>Web POS beta 2.0.0</small></div></div>' +
+    '<div class="logo"><div class="logo-mark"><img src="icon.png" alt="RGC POS"></div><div><b>RGC POS</b><small>Web POS beta 2.0.0</small></div></div>' +
     '<nav class="nav">' + navItems.map(function (n) {
       return '<button data-nav="' + n[0] + '" title="' + n[1] + '" class="' + (view === n[0] ? 'on' : '') + '">' + icon(n[2]) + '<span>' + n[1] + '</span></button>';
     }).join('') + '</nav>' +

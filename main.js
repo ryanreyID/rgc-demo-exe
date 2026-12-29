@@ -10,6 +10,7 @@ function createWindow() {
     minWidth: 900,
     minHeight: 600,
     title: 'RGC POS — Web POS Toko Sembako & Grosir beta 2.0.0',
+    icon: path.join(__dirname, 'app', 'icon.png'),
     backgroundColor: '#0b1220',
     autoHideMenuBar: true,
     webPreferences: {
