@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>RGC POS — Web POS Toko Sembako & Grosir beta 2.0.0</title>
-<meta name="description" content="RGC POS beta 2.0.0: web POS profesional dengan stok multi-satuan, scanner barcode, role karyawan, buku hutang, laporan, dan cetak struk Bluetooth tanpa dialog. RG Studio @ryanreynaldy">
+<title>RGC POS — Web POS Toko Sembako & Grosir beta 2.1.0</title>
+<meta name="description" content="RGC POS beta 2.1.0: web POS profesional dengan stok multi-satuan, scanner barcode, role karyawan, buku hutang, laporan, dan cetak struk Bluetooth tanpa dialog. RG Studio @ryanreynaldy">
 <meta name="theme-color" content="#09462b">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.json">
@@ -20,7 +20,7 @@ a{color:var(--blue)}
 #login{min-height:100dvh;display:grid;grid-template-columns:1.15fr 1fr}
 .login-brand{background-color:#0b1220;background-image:linear-gradient(rgba(148,184,220,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(148,184,220,.055) 1px,transparent 1px);background-size:44px 44px;color:#fff;padding:56px;display:flex;flex-direction:column;justify-content:space-between;gap:32px}
 .logo{display:flex;align-items:center;gap:14px}
-.logo-mark{width:52px;height:52px;border-radius:15px;background:#09462b;overflow:hidden;flex:none;display:grid;place-items:center;font-weight:900;font-size:22px;letter-spacing:.5px;box-shadow:inset 0 -3px 0 rgba(0,0,0,.18)}
+.logo-mark{width:52px;height:52px;border-radius:15px;background:#25d366;overflow:hidden;flex:none;display:grid;place-items:center;font-weight:900;font-size:22px;letter-spacing:.5px;box-shadow:inset 0 -3px 0 rgba(0,0,0,.18)}
 .logo b{font-size:24px;letter-spacing:.2px}.logo small{display:block;color:#9fb3cc;font-weight:600;margin-top:2px}
 .login-brand h1{font-size:44px;line-height:1.12;margin:0 0 14px;letter-spacing:-.5px}
 .login-brand h1 em{font-style:normal;color:#2ee6a8}
@@ -147,8 +147,8 @@ label.f{display:block;font-size:13px;font-weight:700;color:#3d4c68;margin:0 0 6p
 .modal h3{margin:0 0 5px;font-size:21px}
 .modal .msub{color:var(--mut);margin-bottom:19px;line-height:1.55;font-size:14.5px}
 .modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:22px;flex-wrap:wrap}
-#toast{position:fixed;right:14px;left:auto;top:14px;bottom:auto;transform:translateY(-90px);pointer-events:none;font-size:13.5px;padding:10px 14px;max-width:min(340px,80vw);text-align:left;background:var(--ink);color:#fff;padding:14px 20px;border-radius:14px;font-weight:650;z-index:120;transition:.3s;box-shadow:0 18px 44px rgba(0,0,0,.3);max-width:92vw;text-align:center}
-#toast.show{transform:translateY(0)}
+#toast{position:fixed;left:50%;right:auto;top:auto;bottom:84px;transform:translate(-50%,90px);pointer-events:none;font-size:13.5px;background:var(--ink);color:#fff;padding:12px 18px;border-radius:14px;font-weight:650;z-index:120;transition:.3s;box-shadow:0 18px 44px rgba(0,0,0,.3);max-width:min(92vw,560px);text-align:center}
+#toast.show{transform:translate(-50%,0)}
 .receipt{font-family:"SF Mono",Consolas,"Courier New",monospace;font-size:13px;line-height:1.55;background:#fffdf4;border:1px solid #eee3bd;border-radius:6px;padding:20px 16px;white-space:pre-wrap;word-break:break-word;margin:0 auto}
 .receipt{white-space:pre;overflow:hidden}.receipt.w58{width:300px;max-width:100%}.receipt.w60{width:340px;max-width:100%}.receipt.w80{width:448px;max-width:100%;font-size:12.5px}
 video#scanvid{width:100%;border-radius:14px;background:#000;aspect-ratio:4/3;object-fit:cover}
@@ -676,6 +676,15 @@ body.dark .bl-pop button[data-blprod]:hover:not(.sel){background:#1d2f47!importa
  .kpis{gap:10px}.kpi{padding:12px}.kpi .val{font-size:20px;margin:4px 0 2px}
  .barang-table td.b-units,.barang-table td.b-stock{line-height:1.75}
 }
+
+/* beta 2.1.0: tampilan per role semua ukuran — header & tabel tidak kepotong kanan */
+.topbar>*{min-width:0}.topbar .btn,.topbar .pill{flex:none;white-space:nowrap}
+.perm-table{min-width:0!important;width:100%}.perm-table td,.perm-table th{padding:8px 6px}
+.compact-table.noact td:first-child{padding-right:0}
+.login-card .inp:focus{outline:3px solid rgba(11,122,85,.35);border-color:#0b7a55}
+.login-card .btn:focus-visible{outline:3px solid rgba(245,158,11,.65);outline-offset:2px}
+@media(max-width:899px){.perm-table th:nth-child(1){width:34%}.compact-table td{overflow-wrap:anywhere}}
+#btnpay{justify-content:center!important;text-align:center;position:relative}#btnpay .sckey{position:absolute;right:14px;top:50%;transform:translateY(-50%)}
 </style>
 </head>
 <body>

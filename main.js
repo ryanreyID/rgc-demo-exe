@@ -1,4 +1,4 @@
-// RGC POS beta 2.0.0 — Electron (Windows x64)
+// RGC POS beta 2.1.0 — Electron (Windows x64)
 // RG Studio · creator @ryanreynaldy
 const { app, BrowserWindow, Menu, shell, session, ipcMain } = require('electron');
 const path = require('path');
@@ -9,7 +9,7 @@ function createWindow() {
     height: 800,
     minWidth: 900,
     minHeight: 600,
-    title: 'RGC POS — Web POS Toko Sembako & Grosir beta 2.0.0',
+    title: 'RGC POS — Web POS Toko Sembako & Grosir beta 2.1.0',
     icon: path.join(__dirname, 'app', 'icon.png'),
     backgroundColor: '#0b1220',
     autoHideMenuBar: true,
@@ -152,7 +152,7 @@ app.whenReady().then(() => {
       const win = BrowserWindow.getAllWindows()[0];
       dialog.showMessageBox(win, {
         type: 'info',
-        title: 'Pembaruan RGC POS beta 2.0.0',
+        title: 'Pembaruan RGC POS beta 2.1.0',
         message: 'Versi baru ' + (info && info.version ? info.version : '') + ' sudah terunduh.',
         detail: 'Update sekarang? Aplikasi akan restart sebentar. Pilih Nanti kalau lagi transaksi — update tetap terpasang saat aplikasi ditutup.',
         buttons: ['Update sekarang', 'Nanti'],

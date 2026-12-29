@@ -1,11 +1,11 @@
-/* RGC POS beta 2.0.0 — Web POS toko sembako & grosir
-   Versi: beta 2.0.0 (29 Des 2026) — hutang wajib nama pelanggan; label shortcut hanya PC/EXE
+/* RGC POS beta 2.1.0 — Web POS toko sembako & grosir
+   Versi: beta 2.1.0 (29 Des 2026) — hutang wajib nama pelanggan; label shortcut hanya PC/EXE
    Lisensi: RG Studio, creator @ryanreynaldy
    Struktur: js/core.js = logika murni (konversi stok, keranjang, hutang, struk ESC/POS) + test-core.js
              js/app.js  = UI + state (localStorage) + semua layar
              index.html = CSS + shell. Tanpa build step: buka lewat server statis / Firebase Hosting.
    Ryan akan ikut coding dari PC — jaga kode tetap rapi dan berlabel bagian. */
-/* RGC POS beta 2.0.0 — Web POS. RG Studio, creator @ryanreynaldy.
+/* RGC POS beta 2.1.0 — Web POS. RG Studio, creator @ryanreynaldy.
    Web POS toko sembako & grosir. */
 (function () {
 'use strict';
@@ -267,24 +267,20 @@ function renderLogin() {
   if (!loginPick) loginPick = state.users[0].id;
   $('#login').innerHTML =
   '<div class="login-brand"><div>' +
-    '<div class="logo"><div class="logo-mark"><img src="icon.png" alt="RGC POS"></div><div><b>RGC POS</b><small>Web POS Toko Sembako &amp; Grosir beta 2.0.0</small></div></div>' +
-    '<div style="height:44px"></div><h1>Kasir cepat.<br>Stok <em>multi-satuan</em><br>selalu klop.</h1>' +
-    '<p>Jual rokok per piece, bungkus, press, sampai tubal — gula per kilo atau karung — stok berkurang otomatis sesuai konversi, tampil dalam semua satuan.</p>' +
-    '<div style="height:26px"></div><div class="feat">' +
-      '<div><b>Stok multi-satuan</b><span>Piece · renteng · kardus · kilo · karung, harga tiap satuan sendiri</span></div>' +
-      '<div><b>Scanner barcode</b><span>Kamera HP &amp; scanner USB/Bluetooth langsung masuk keranjang</span></div>' +
-      '<div><b>Cetak tanpa dialog</b><span>Struk thermal Bluetooth ESC/POS, tanpa persetujuan print Chrome</span></div>' +
-      '<div><b>Role karyawan</b><span>Admin, Manager, Kasir — username, shift, dan hak akses terpisah</span></div>' +
+    '<div class="logo"><div class="logo-mark"><img src="logo-wa.png" alt="RGC POS"></div><div><b>RGC POS</b><small>Web POS Toko Sembako &amp; Grosir beta 2.1.0</small></div></div>' +
+     '<div style="height:36px"></div><h1>Kasir &amp; stok<br><em>multi-satuan</em></h1>' +
+    '<p>Untuk toko sembako dan grosir: jual per piece sampai karung, stok dan harga tiap satuan tercatat rapi.</p>' +
+    '<div style="height:22px"></div><div class="feat">' +
+      '<div><b>Multi-satuan</b><span>Harga dan stok tiap satuan</span></div>' +
+      '<div><b>Struk thermal</b><span>58mm dan 80mm</span></div>' +
+      '<div><b>Role karyawan</b><span>Admin, Manager, Kasir</span></div>' +
     '</div></div>' +
-    '<div class="login-foot">RGC POS beta 2.0.0 · RG Studio · creator @ryanreynaldy</div></div>' +
+    '<div class="login-foot">RGC POS beta 2.1.0 · RG Studio · creator @ryanreynaldy</div></div>' +
   '<div class="login-panel"><div class="login-card">' +
     '<h2>Masuk kasir</h2><p class="sub">Masukkan username dan password karyawan. Setiap penjualan tercatat atas nama karyawan yang bertugas.</p>' +
-    '<label class="f">Username</label><input class="inp" id="login-user" placeholder="admin" value="admin" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other">' +
-    '<div style="height:12px"></div><label class="f">Password</label><input class="inp" id="login-pass" type="password" placeholder="admin" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other">' +
+    '<label class="f">Username</label><input class="inp" id="login-user" placeholder="Username" value="" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other">' +
+    '<div style="height:12px"></div><label class="f">Password</label><input class="inp" id="login-pass" type="password" placeholder="Password" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other">' +
     '<div style="height:16px"></div><button class="btn block" id="login-go" style="padding:15px;font-size:16px">Masuk</button>' +
-    '<div style="height:16px"></div><div class="demo-note"><b>Akun masuk — klik untuk isi:</b><br>' +
-      state.users.map(function(u){ return '<button data-demo-login="' + esc(u.username) + '" style="background:none;border:0;color:inherit;font:inherit;cursor:pointer;padding:2px 0;text-decoration:underline">' + esc(u.role) + ': ' + esc(u.username) + ' / ' + esc(u.password) + '</button>'; }).join('<br>') +
-      '<br>Password & PIN 6 angka, bisa diganti Admin di menu Karyawan &amp; Role. Daftar ini dimatikan saat dipakai beneran.</div>' +
   '</div></div>';
   function doLogin() {
     var un = $('#login-user').value.trim().toLowerCase(), pw = $('#login-pass').value;
@@ -293,10 +289,9 @@ function renderLogin() {
     toast('Username atau password salah. Coba lagi.');
   }
   $('#login-go').onclick = doLogin;
+  $('#login-user').onkeydown = function (e) { if (e.key === 'Enter') $('#login-pass').focus(); };
+  setTimeout(function(){ var u=$('#login-user'); if(u) u.focus(); }, 60);
   $('#login-pass').onkeydown = function (e) { if (e.key === 'Enter') doLogin(); };
-  $$('[data-demo-login]').forEach(function (b) { b.onclick = function () {
-    $('#login-user').value = b.dataset.demoLogin; $('#login-pass').value = '111111'; doLogin();
-  }; });
 }
 function startSession(user) {
   var open = state.shifts.filter(function (s) { return s.userId === user.id && !s.closedAt; })[0];
@@ -365,7 +360,7 @@ function renderApp() { var m0 = document.getElementById('main'); if (m0) m0.styl
   var sh = session.shift;
   $('#app').innerHTML =
   '<aside class="sidebar">' +
-    '<div class="logo"><div class="logo-mark"><img src="icon.png" alt="RGC POS"></div><div><b>RGC POS</b><small>Web POS beta 2.0.0</small></div></div>' +
+    '<div class="logo"><div class="logo-mark"><img src="logo-wa.png" alt="RGC POS"></div><div><b>RGC POS</b><small>Web POS beta 2.1.0</small></div></div>' +
     '<nav class="nav">' + navItems.map(function (n) {
       return '<button data-nav="' + n[0] + '" title="' + n[1] + '" class="' + (view === n[0] ? 'on' : '') + '">' + icon(n[2]) + '<span>' + n[1] + '</span></button>';
     }).join('') + '</nav>' +
@@ -468,7 +463,7 @@ function vDashboard() {
     '<div class="card"><h3>Produk terlaris</h3><div class="csub">7 hari terakhir, berdasarkan omzet</div>' +
       (top.length ? '<table>' + top.map(function (n, i) { return '<tr><td><b>' + (i + 1) + '.</b> ' + esc(n) + '</td><td class="num"><b>' + C.fmtRp(sold[n]) + '</b></td></tr>'; }).join('') + '</table>' : '<div class="empty"><b>Belum ada penjualan</b>Transaksi pertama akan tampil di sini.</div>') +
     '</div></div><div style="height:16px"></div>' +
-  '<div class="card"><h3>Transaksi terakhir</h3><div class="csub">Klik untuk lihat &amp; cetak ulang struk</div><div class="tblwrap"><table><tr><th>Nota</th><th>Waktu</th><th>Kasir</th><th>Pelanggan</th><th>Bayar</th><th class="num">Total</th></tr>' +
+   '<div class="card"><h3>Transaksi terakhir</h3><div class="csub">Klik untuk lihat &amp; cetak ulang struk</div><div class="tblwrap"><table class="compact-table noact"><tr><th>Nota</th><th>Waktu</th><th>Kasir</th><th>Pelanggan</th><th>Bayar</th><th class="num">Total</th></tr>' +
     state.txs.slice(0, 8).map(function (t) {
       return '<tr data-tx="' + t.id + '" style="cursor:pointer"><td><b>' + t.id + '</b></td><td>' + dateText(t.ts) + '</td><td>' + esc(t.cashier) + '</td><td>' + esc(t.customer || 'Umum') + '</td><td><span class="tag ' + (t.method === 'Hutang' ? 'amber' : 'grey') + '">' + t.method + '</span></td><td class="num"><b>' + C.fmtRp(t.total) + '</b></td></tr>';
     }).join('') + '</table></div></div>';
@@ -1386,7 +1381,7 @@ function renderBarangRows() {
 }
 var UNIT_PRESETS = ['piece','batang','bungkus','press','slop','tubal','bal','renteng','krt','dus','pack','sachet','kilo','gram','ons','karung','butir','tray','liter','ml','botol','kaleng','kotak','lembar','roll','ikat','plastik','galon','tabung','papan','meter'];
 function unitRowHTML(u) {
-  u = u || { name: '', factor: '', price: '', cost: '' };
+  u = u || { name: '', factor: 1, price: '', cost: '' }; /* isi terkecil satuan baru default 1 (Ryan 29 Des 2026) */
   var known = UNIT_PRESETS.indexOf(u.name) >= 0;
   return '<div class="unitrow"><div><label class="f">Nama satuan</label>' +
     '<select class="inp u-namesel" style="width:100%">' +
@@ -1394,7 +1389,7 @@ function unitRowHTML(u) {
     UNIT_PRESETS.map(function (x) { return '<option value="' + x + '"' + (u.name === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') +
      '<option value="__custom"' + (!known ? ' selected' : '') + '>ketik sendiri…</option></select>' +
     '<input class="inp u-name" value="' + esc(u.name) + '" placeholder="ketik nama satuan" style="margin-top:6px;' + (!known ? '' : 'display:none') + '"></div>' +
-    '<div><label class="f">Isi (× terkecil)</label><input class="inp u-factor" type="number" step="any" min="0" value="' + u.factor + '" placeholder="12"></div>' +
+    '<div><label class="f">Isi (× terkecil)</label><input class="inp u-factor" type="number" step="any" min="0" value="' + u.factor + '" placeholder="1"></div>' +
     '<div><label class="f">Harga jual</label><input class="inp u-price" type="number" inputmode="numeric" value="' + u.price + '" placeholder="16000"></div>' +
     '<div><label class="f">Harga modal</label><input class="inp u-cost" type="number" inputmode="numeric" value="' + (u.cost || '') + '" placeholder="13500"></div>' +
     '<button class="iconbtn u-del" title="Hapus satuan">✕</button></div>';
@@ -1801,8 +1796,8 @@ function vLaporan() {
     '<div class="card kpi"><div class="lab">Rata-rata nota</div><div class="val">' + C.fmtRp(txs.length ? omzet / txs.length : 0) + '</div><div class="hint">per transaksi</div></div>' +
     (function () { var pakai = state.products.filter(function (p) { return p.trackStock; }); var nilai = pakai.reduce(function (s, p) { var c0 = C.sortedUnits(p)[0].cost || 0; return s + (p.stockBase > 0 && c0 > 0 ? p.stockBase * c0 : 0); }, 0); var kosong = pakai.filter(function (p) { return !(C.sortedUnits(p)[0].cost > 0); }).length; return '<div class="card kpi"><div class="lab">Nilai stok (modal)</div><div class="val">' + C.fmtRp(nilai) + '</div><div class="hint">hanya barang pakai stok bermodal · ' + pakai.length + ' jenis' + (kosong ? ' · modal belum diisi: ' + kosong + ' barang' : '') + '</div></div>'; })() +
   '</div><div style="height:16px"></div><div class="grid cols2">' +
-    '<div class="card"><h3 style="margin:0 0 12px">Cari nota lama — cetak ulang / retur</h3><input class="inp" id="nota-search" placeholder="Nomor nota, nama pelanggan, atau kasir..." style="margin-bottom:12px"><div id="nota-results"></div></div>' +
-    '<div class="card"><h3>Penjualan per produk</h3><div class="csub">Qty dalam satuan yang terjual</div><div class="tblwrap"><table><tr><th>Produk</th><th class="num">Qty</th><th class="num">Omzet</th><th class="num">Laba</th></tr>' +
+    '<div class="card"><h3 style="margin:0 0 12px">Cari nota lama — cetak ulang / retur</h3><input class="inp" id="nota-search" placeholder="Nomor nota, nama pelanggan, atau kasir..." style="margin-bottom:12px;width:100%;box-sizing:border-box"><div id="nota-results"></div></div>' +
+     '<div class="card"><h3>Penjualan per produk</h3><div class="csub">Qty dalam satuan yang terjual</div><div class="tblwrap"><table class="compact-table noact"><tr><th>Produk</th><th class="num">Qty</th><th class="num">Omzet</th><th class="num">Laba</th></tr>' +
       rows(byProduct, function (x) { return x.total; }).map(function (n) { var x = byProduct[n];
         return '<tr><td><b>' + esc(x.name) + '</b>' + (x.modalKosong ? ' <span class="tag amber">modal belum diisi</span>' : '') + '</td><td class="num">' + qtyUnitText(x.qty, x.unit) + '</td><td class="num">' + C.fmtRp(x.total) + '</td><td class="num">' + (x.modalKosong && !x.laba ? '-' : C.fmtRp(x.laba)) + '</td></tr>'; }).join('') +
     '</table></div></div>' +
@@ -1860,7 +1855,7 @@ function vLaporan() {
         return tr([esc(n), x.n, C.fmtRp(x.total)]); }).join('')) +
       '<h3>Per metode bayar</h3>' + tbl(['Metode','Total'], rows(byMethod, function(x){ return x; }).map(function(n){
         return tr([n, C.fmtRp(byMethod[n])]); }).join('')) +
-      '<p style="color:#64748f;font-size:12px">RGC POS beta 2.0.0 · RG Studio · creator @ryanreynaldy</p></div>';
+      '<p style="color:#64748f;font-size:12px">RGC POS beta 2.1.0 · RG Studio · creator @ryanreynaldy</p></div>';
     audit('Cetak laporan', rangeLabel + ' · omzet ' + C.fmtRp(omzet) + ' · ' + txs.length + ' transaksi'); save();
     window.print();
   };
@@ -1887,8 +1882,8 @@ function vKaryawan() {
       '<td class="row-act"><button class="btn ghost sm rowbtn" data-edituser="' + u.id + '">Edit / password</button></td></tr>';
     }).join('') + '</table></div></div><div style="height:16px"></div>' +
   '<div class="card"><h3>Hak akses per role</h3><div class="csub">Kasir fokus jualan — harga, master, dan laporan laba terkunci untuk Manager/Admin</div>' +
-  '<div class="tblwrap"><table><tr><th>Kemampuan</th><th>Admin</th><th>Manager</th><th>Kasir</th></tr>' +
-    perms.map(function (r) { return '<tr><td>' + r[0] + '</td>' + ['Admin','Manager','Kasir'].map(function (role) { var v = permVal(role, r[1]); return '<td><select class="inp" data-roleperm="' + role + ':' + r[1] + '" style="width:130px;padding:7px 10px"><option value="1"' + (v ? ' selected' : '') + '>Boleh</option><option value="0"' + (!v ? ' selected' : '') + '>Terkunci</option></select></td>'; }).join('') + '</tr>'; }).join('') +
+  '<div class="tblwrap"><table class="perm-table"><tr><th>Kemampuan</th><th>Admin</th><th>Manager</th><th>Kasir</th></tr>' +
+    perms.map(function (r) { return '<tr><td>' + r[0] + '</td>' + ['Admin','Manager','Kasir'].map(function (role) { var v = permVal(role, r[1]); return '<td><select class="inp" data-roleperm="' + role + ':' + r[1] + '" style="width:100%;max-width:130px;padding:7px 10px;box-sizing:border-box"><option value="1"' + (v ? ' selected' : '') + '>Boleh</option><option value="0"' + (!v ? ' selected' : '') + '>Terkunci</option></select></td>'; }).join('') + '</tr>'; }).join('') +
   '</table></div></div>';
   $('#btnadduser').onclick = function () { userForm(null); };
   $$('[data-edituser]').forEach(function (b) { b.onclick = function () { userForm(state.users.filter(function (u) { return u.id === b.dataset.edituser; })[0]); }; }); $$('[data-roleperm]').forEach(function (sel) { sel.onchange = function () { var parts = sel.dataset.roleperm.split(':'); if (!confirm('Ubah hak akses ' + parts[0] + ' menjadi ' + (sel.value === '1' ? 'Boleh' : 'Terkunci') + '?')) { sel.value = sel.value === '1' ? '0' : '1'; return; } state.rolePerms = state.rolePerms || {}; state.rolePerms[parts[0]] = state.rolePerms[parts[0]] || {}; state.rolePerms[parts[0]][parts[1]] = sel.value === '1'; state.rolePermsUpdatedAt = Date.now(); audit('Ubah hak akses', parts[0] + ' · ' + parts[1] + ' → ' + (sel.value === '1' ? 'Boleh' : 'Terkunci')); save(); toast('Hak akses ' + parts[0] + ' diperbarui.'); }; });
@@ -1974,14 +1969,24 @@ function vRiwayat(){
    Foto nota: dikompresi lalu disimpan di IndexedDB perangkat ini saja,
    tidak ditanam ke state Firestore (batas 900.000) dan tidak tampil
    di perangkat lain sampai portal/storage nanti ada. */
+/* Portal AI RG tersambung bawaan semua sistem (web/EXE/APK) beta 2.1.0.
+   Kunci di bawah kunci APLIKASI khusus RGC POS (bisa dicabut + dibatasi
+   500 scan/bulan di portal), BUKAN API key penyedia — kunci penyedia
+   hanya di server portal. Admin bisa mengganti/memutus per perangkat
+   di Pengaturan. Hasil baca hanya mengisi form, tidak auto-save. */
+var PORTAL_DEFAULT_URL = 'https://portal-ai-rg.ryanrg.workers.dev/v1/nota';
+var PORTAL_APP_KEY = 'rgapp_4403ec69e728e33db6681d7bb8fc605e1f0999f651efc7e2';
 function portalCfg() {
-  try { return { url: (localStorage.getItem('rgc-portal-url') || '').trim(), key: (localStorage.getItem('rgc-portal-key') || '').trim() }; }
-  catch (e) { return { url: '', key: '' }; }
+  try {
+    if (localStorage.getItem('rgc-portal-off') === '1') return { url: '', key: '', off: true };
+    return { url: (localStorage.getItem('rgc-portal-url') || PORTAL_DEFAULT_URL).trim(),
+             key: (localStorage.getItem('rgc-portal-key') || PORTAL_APP_KEY).trim(), off: false };
+  } catch (e) { return { url: PORTAL_DEFAULT_URL, key: PORTAL_APP_KEY, off: false }; }
 }
 function portalReady() { var c = portalCfg(); return !!(c.url && c.key); }
 function portalStatusText() {
-  return portalReady() ? 'Portal tersambung di perangkat ini — hasil baca tetap dicek dulu sebelum disimpan.'
-    : 'Portal belum tersambung — input manual + foto nota tetap bisa. Alamat portal + kunci aplikasi diisi nanti di Pengaturan → Pembukuan & Portal (Admin).';
+  return portalReady() ? 'Portal AI RG tersambung — foto nota dibaca portal, hasil tetap dicek Admin dulu sebelum disimpan.'
+    : 'Portal diputus di perangkat ini — input manual + foto nota tetap bisa. Sambungkan lagi di Pengaturan → Pembukuan & Portal (Admin).';
 }
 function notaPhotoDb() {
   return new Promise(function (resolve, reject) {
@@ -2180,7 +2185,7 @@ function purchaseForm(existing, draft) {
       '<div><label class="f">Foto nota (kamera / galeri)</label><input class="inp" id="pb-photo" type="file" accept="image/*" capture="environment">' +
       '<div id="pb-photostatus" style="color:var(--mut);font-size:12.5px;margin-top:5px">' + (existing && existing.photoId ? 'Foto nota tersimpan di perangkat ini. Pilih foto baru untuk mengganti.' : 'Foto dikompresi dan disimpan di perangkat ini saja, tidak ikut state cloud.') + '</div>' +
       '<img id="pb-preview" alt="Foto nota" style="display:none;max-width:100%;max-height:300px;border-radius:12px;margin-top:10px;border:1px solid var(--line)"></div>' +
-      '<div><label class="f">Baca otomatis</label><button class="btn ghost" id="pb-portal" type="button" style="width:100%">' + (portalReady() ? 'Baca dengan portal' : 'Portal belum tersambung') + '</button>' +
+       '<div><label class="f">Baca otomatis — pilih model portal</label><select class="inp" id="pb-model" style="width:100%;margin-bottom:8px"><option value="">Otomatis (rantai cadangan)</option><option value="ocr-space">OCR.space</option><option value="@cf/google/gemma-4-26b-a4b-it">Cloudflare Gemma</option><option value="qwen/qwen3.8-27b">Groq Qwen</option><option value="google/gemma-4-31b-it:free">OpenRouter Gemma</option><option value="nvidia/nemotron-3.5-super-vl:free">OpenRouter Nemotron</option></select><button class="btn ghost" id="pb-portal" type="button" style="width:100%">' + (portalReady() ? 'Baca dengan portal' : 'Portal belum tersambung') + '</button>' +
       '<div id="pb-portalstatus" style="color:var(--mut);font-size:12.5px;line-height:1.55;margin-top:6px">Hasil baca hanya mengisi form ini untuk dicek, tidak pernah langsung tersimpan.</div></div>' +
       '<div><label class="f">Tanggal nota</label><input class="inp" id="pb-date" type="date" value="' + esc(d.date || todayKey(new Date(d.ts || Date.now()))) + '"></div>' +
       '<div><label class="f">Supplier / sales</label><input class="inp" id="pb-supplier" list="pb-suppliers" value="' + esc(d.supplier || '') + '" placeholder="Nama supplier / sales">' +
@@ -2379,7 +2384,7 @@ function purchaseForm(existing, draft) {
     }).catch(function (e) { toast('Foto gagal dibaca: ' + e.message); });
   };
   $('#pb-portal').onclick = function () {
-    if (!portalReady()) { toast('Portal belum tersambung. Isi alamat + kunci aplikasi di Pengaturan → Pembukuan & Portal, atau input manual.'); return; }
+    if (!portalReady()) { toast('Portal diputus di perangkat ini. Sambungkan di Pengaturan → Pembukuan & Portal, atau input manual.'); return; }
     if (!photo && !(existing && existing.photoId)) { toast('Pilih foto nota dulu, baru baca dengan portal.'); return; }
     var cfg = portalCfg();
     $('#pb-portalstatus').textContent = 'Mengirim foto ke portal untuk dibaca…';
@@ -2390,13 +2395,15 @@ function purchaseForm(existing, draft) {
       var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 45000) : null;
       return fetch(cfg.url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-App-Key': cfg.key, 'Authorization': 'Bearer ' + cfg.key },
-        body: JSON.stringify({ app: 'rgc-demo', imageBase64: dataUrl.split(',')[1] || '', mime: 'image/jpeg' }),
+        headers: { 'Content-Type': 'application/json', 'x-app-key': cfg.key },
+        body: JSON.stringify({ image_base64: dataUrl.split(',')[1] || '', mime: 'image/jpeg', model: (document.getElementById('pb-model') || {}).value || '' }),
         signal: ctrl ? ctrl.signal : undefined
       }).then(function (r) { if (timer) clearTimeout(timer); if (!r.ok) throw new Error('Portal menjawab HTTP ' + r.status); return r.json(); });
     }).then(function (res) {
-      var data = res.data || res.result || res;
-      var parsed = data.lines ? data : parseNotaText(data.text || data.rawText || '');
+      var data = res.nota || res.data || res.result || res;
+      var parsed = data.items ? { supplier: data.supplier || '', date: data.tanggal || '', noteNo: data.nomor_nota || data.noteNo || '', total: data.total || 0,
+        lines: data.items.map(function (it) { return { name: it.barang || it.name || '', qty: it.jumlah || it.qty || 1, unit: it.satuan || it.unit || 'piece', cost: it.harga_modal || it.cost || 0, total: it.subtotal || it.total || 0 }; }) }
+        : data.lines ? data : parseNotaText(data.text || data.rawText || '');
       if (parsed.supplier) $('#pb-supplier').value = parsed.supplier;
       if (parsed.date) $('#pb-date').value = parsed.date;
       if (parsed.noteNo) $('#pb-noteno').value = parsed.noteNo;
@@ -2407,8 +2414,8 @@ function purchaseForm(existing, draft) {
       }
       source = 'portal';
       refreshLines(false);
-      $('#pb-portalstatus').textContent = 'Hasil portal sudah mengisi form. Cek dan betulkan dulu — belum tersimpan ke pembukuan.';
-      audit('Portal nota dibaca', 'hasil baca ditampilkan untuk dicek, belum disimpan'); save();
+      $('#pb-portalstatus').textContent = 'Hasil portal (' + (res.sumber || 'portal') + ') sudah mengisi form. Cek dan betulkan dulu — belum tersimpan ke pembukuan.' + (res.validasi && res.validasi.masalah && res.validasi.masalah.length ? ' Catatan: ' + res.validasi.masalah.join('; ') : '');
+      audit('Portal nota dibaca', 'sumber ' + (res.sumber || 'portal') + ', hasil ditampilkan untuk dicek, belum disimpan'); save();
     }).catch(function (e) {
       $('#pb-portalstatus').textContent = 'Portal gagal membaca: ' + e.message + '. Input manual tetap bisa, foto tetap tersimpan saat nota disimpan.';
     });
@@ -2764,25 +2771,37 @@ function setFeature(key, on) {
   pengaturanCat = 'set-fitur'; renderApp();
   toast((row ? row[1] : key) + ' sekarang ' + (on ? 'ON' : 'OFF') + '.');
 }
+
+function changelogHtml() {
+  var versi = [
+    ['beta 2.1.0', '29 Desember 2026', ['Pembukuan tersambung Portal AI RG: foto nota dibaca otomatis, model bisa diganti, hasil tetap dicek Admin sebelum disimpan.', 'Tampilan login diperbaiki dan daftar akun demo dihilangkan.', 'Tampilan semua role (Admin/Manager/Kasir) di HP, tablet, dan PC dirapikan — tombol tidak kepotong lagi.', 'Isi terkecil satuan baru default 1.', 'Changelog ini ditambahkan di Pengaturan.']],
+    ['beta 2.0.0', '29 Desember 2026', ['Nama aplikasi menjadi RGC POS dengan ikon baru hijau gelap.', 'Hutang wajib nama pelanggan, shortcut hanya di PC, fitur bisa di-on/off Admin.', 'Nota pembelian sama seperti Kasir, barang baru dari nota masuk database barang.', 'Daftar barang/pelanggan lebih rapat, ikon menu lebih mudah dibedakan.']],
+    ['1.0.14', '29 Desember 2026', ['Status printer USB di PC terbaca benar: tersambung dan namanya tampil.']],
+    ['1.0.13', '29 Desember 2026', ['Menu Pembukuan khusus Admin: nota pembelian dan kas masuk/keluar.', 'Kasir kembali popup cari barang + keranjang penuh satu layar.']],
+    ['1.0.12', '29 Desember 2026', ['Label shortcut di kanan tombol, tab Riwayat Update digabung lebih ringkas.']],
+    ['1.0.11', '29 Desember 2026', ['Simpan data lebih awet dan sinkron antar perangkat lebih aman.', 'Popup update: Update sekarang / Nanti, tidak restart tiba-tiba.', 'Riwayat, laporan, dan cetak struk PC diperbaiki.']],
+    ['1.0.10', '28 Desember 2026', ['Printer Bluetooth Android terbukti jalan, auto-update PC terbukti.']],
+    ['1.0.0 – 1.0.9', '27–28 Desember 2026', ['Kasir multi-satuan, stok, pelanggan, buku hutang, laporan, karyawan & role, struk thermal 58/80mm, scanner, dan aplikasi PC/Android.']]
+  ];
+  return '<div class="card" id="set-changelog"><h3>Changelog — Riwayat Versi</h3><div class="csub">Versi sekarang: <b>RGC POS beta 2.1.0</b> · semua role boleh melihat</div>' +
+    versi.map(function (v) {
+      return '<div style="border-top:1px solid var(--line);padding:12px 0"><b style="font-size:16px">' + v[0] + '</b> <span style="color:var(--mut);font-size:13px">· ' + v[1] + '</span><ul style="margin:8px 0 0;padding-left:20px;line-height:1.65">' +
+        v[2].map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul></div>';
+    }).join('') + '</div>';
+}
 /* ---------------- pengaturan ---------------- */
 function vPengaturan() {
   var s = state.store;
   if (!can('pengaturan')) {
-    if (!isPcShortcutDevice()) {
-      $('#main').innerHTML = topbar('Pengaturan', 'Pengaturan khusus Manager/Admin.') +
-        '<div class="card"><div class="empty"><b>Shortcut hanya di PC</b>Di HP/tablet tidak ada shortcut keyboard.</div></div>';
-      return;
-    }
-    /* Kasir di PC: hanya kategori Shortcut yang terbuka. */
-    pengaturanCat = 'set-shortcut';
-    $('#main').innerHTML = topbar('Pengaturan', 'Shortcut keyboard perangkat ini. Kategori lain khusus Manager/Admin.') +
-      '<div class="grid cols2">' + shortcutSettingsHtml() + '</div>';
-    bindShortcutSettings();
+    /* Kasir: Changelog selalu boleh dilihat; Shortcut hanya di PC. */
+    $('#main').innerHTML = topbar('Pengaturan', isPcShortcutDevice() ? 'Shortcut keyboard perangkat ini dan changelog. Kategori lain khusus Manager/Admin.' : 'Changelog versi aplikasi. Pengaturan lain khusus Manager/Admin.') +
+      '<div class="grid cols2">' + (isPcShortcutDevice() ? shortcutSettingsHtml() : '') + changelogHtml() + '</div>';
+    if (isPcShortcutDevice()) bindShortcutSettings();
     return;
   }
   $('#main').innerHTML = topbar('Pengaturan', 'Pilih kategori pengaturan di bawah. Setiap perubahan langsung tersimpan otomatis.') +
-  '<div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:14px;-webkit-overflow-scrolling:touch">' +
-  [['set-toko','Toko & Struk'],['set-kasir','Kasir & Pembayaran'],['set-printer','Printer']].concat(isPcShortcutDevice() ? [['set-shortcut','Shortcut']] : []).concat(session.user.role === 'Admin' ? [['set-fitur','Fitur On/Off'],['set-portal','Pembukuan & Portal']] : []).concat([['set-data','Data & Backup'],['set-panduan','Panduan']]).map(function (c) {
+   '<div style="display:flex;gap:8px;flex-wrap:wrap;padding-bottom:14px">' +
+  [['set-toko','Toko & Struk'],['set-kasir','Kasir & Pembayaran'],['set-printer','Printer']].concat(isPcShortcutDevice() ? [['set-shortcut','Shortcut']] : []).concat(session.user.role === 'Admin' ? [['set-fitur','Fitur On/Off'],['set-portal','Pembukuan & Portal']] : []).concat([['set-data','Data & Backup'],['set-panduan','Panduan'],['set-changelog','Changelog']]).map(function (c) {
     return '<button class="btn ghost sm" data-setcat="' + c[0] + '" style="flex:none">' + c[1] + '</button>';
   }).join('') + '</div>' +
   '<div class="grid cols2"><div class="card" id="set-toko"><h3>Toko & Struk</h3><div class="csub">Tampil di kepala dan kaki struk</div>' +
@@ -2814,7 +2833,7 @@ function vPengaturan() {
   '<div class="card" id="set-savebar"><div class="demo-note" style="margin:0">Isi tulisan struk bebas ditambah apa pun. Tapi <b>layout fix per ukuran</b>: 58mm = 32 karakter, 80mm = 48 karakter, garis tepi terkunci dan tidak bisa dicustom. Tulisan yang melebihi lebar otomatis turun ke baris bawah di dalam batas itu.</div>' +
     '<div style="height:16px"></div>' +
     '<button class="btn ghost" id="st-test">Tes struk</button></div>' +
-  '<div class="card" id="set-versi"><h3>Versi & Pembaruan</h3><div class="csub">RGC POS <span id="st-version">beta 2.0.0</span></div><button class="btn" id="st-checkupdate">Cek pembaruan</button> <span id="st-updatemsg" style="color:var(--mut)"></span></div>' +
+  '<div class="card" id="set-versi"><h3>Versi & Pembaruan</h3><div class="csub">RGC POS <span id="st-version">beta 2.1.0</span></div><button class="btn" id="st-checkupdate">Cek pembaruan</button> <span id="st-updatemsg" style="color:var(--mut)"></span></div>' +
   '<div class="card" id="set-printer"><h3>Printer</h3><div class="csub">' + (window.rgcNative ? 'Aplikasi Windows: cetak diam ke printer Windows (POS-58 / Epson), tanpa pairing, tanpa dialog.' : androidPrinter ? 'Aplikasi Android: printer Bluetooth langsung (classic/SPP + BLE), tanpa dialog. Pasangkan printer dulu di Pengaturan Bluetooth HP/tablet.' : 'HP/tablet: printer Bluetooth langsung tanpa dialog.') + ' Kertas ' + (s.paper || '58') + 'mm.</div>' +
     (window.rgcNative ? '<p style="line-height:1.7;margin-top:0"><b>Status: <span id="st-printerstatus">' + esc(printerStatusText().replace('Printer: ', '')) + '</span></b><br>Printer Windows (POS-58/Epson/USB) dibaca otomatis dari daftar printer Windows, sama dengan yang dipakai mencetak. Colok printer USB lalu status berubah sendiri.</p><button class="btn" id="st-test2">Tes cetak</button><input type="hidden" id="st-method" value="browser"><input type="hidden" id="st-ip" value="' + esc(s.printerIp || '') + '">' :
     '<p style="line-height:1.7;margin-top:0"><b>Status: ' + esc(printerStatusText().replace('Printer: ', '')) + '</b></p>' +
@@ -2823,13 +2842,13 @@ function vPengaturan() {
     '</div>' +
   (isPcShortcutDevice() ? shortcutSettingsHtml() : '') +
   (session.user.role === 'Admin' ? featureSettingsHtml() : '') +
-  (session.user.role === 'Admin' ? '<div class="card" id="set-portal"><h3>Pembukuan &amp; Portal</h3><div class="csub">Khusus Admin. Portal AI dibuat nanti terpisah; aplikasi siap disambungkan dari sini.</div>' +
+  (session.user.role === 'Admin' ? '<div class="card" id="set-portal"><h3>Pembukuan &amp; Portal</h3><div class="csub">Khusus Admin. Portal AI RG tersambung bawaan di semua sistem; khusus Admin, bisa diganti atau diputus per perangkat.</div>' +
     '<p style="line-height:1.7;margin-top:0">' + esc(portalStatusText()) + '</p>' +
-    '<div class="formgrid"><div class="full"><label class="f">Alamat portal baca nota</label><input class="inp" id="portal-url" placeholder="https://portal.contoh/baca-nota" value="' + esc(portalCfg().url) + '" autocomplete="off"></div>' +
-    '<div class="full"><label class="f">Kunci aplikasi portal</label><input class="inp" id="portal-key" type="password" placeholder="Diisi nanti saat portal jadi" value="' + esc(portalCfg().key) + '" autocomplete="off">' +
-    '<div style="color:var(--mut);font-size:12.5px;margin-top:5px">Tersimpan di perangkat ini saja, tidak ikut sinkron cloud dan tidak masuk backup. Ini kunci aplikasi ke portal kita sendiri, bukan API key penyedia AI.</div></div></div>' +
+    '<div class="formgrid"><div class="full"><label class="f">Alamat portal baca nota</label><input class="inp" id="portal-url" placeholder="https://portal-ai-rg.ryanrg.workers.dev/v1/nota" value="' + esc(portalCfg().url) + '" autocomplete="off"></div>' +
+    '<div class="full"><label class="f">Kunci aplikasi portal</label><input class="inp" id="portal-key" type="password" placeholder="Kosong = kunci bawaan RGC POS" value="" autocomplete="off">' +
+    '<div style="color:var(--mut);font-size:12.5px;margin-top:5px">Kosongkan untuk memakai kunci aplikasi bawaan RGC POS. Kunci pengganti tersimpan di perangkat ini saja, tidak ikut sinkron cloud/backup. Ini bukan API key penyedia AI — kunci penyedia hanya di server portal.</div></div></div>' +
     '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><button class="btn" id="portal-save">Simpan konfigurasi portal</button><button class="btn ghost" id="portal-clear">Putuskan portal</button></div>' +
-    '<p style="color:var(--mut);line-height:1.7">Rancangan portal nanti: OCR volume + parser lokal + validasi jumlah × harga = total, cadangan AI vision berurutan, berhenti di 80–90% kuota, total tidak cocok masuk antrean cek manusia. Nota asli klien tidak dikirim ke layanan AI gratis. Di aplikasi, hasil portal selalu dicek Admin dulu sebelum masuk pembukuan.</p></div>' : '') +
+    '<p style="color:var(--mut);line-height:1.7">Jalur portal: OCR.space + parser lokal, cadangan AI vision Cloudflare, validasi jumlah × harga = total, berhenti di batas kuota, total tidak cocok masuk antrean cek manusia. Hasil portal selalu dicek Admin dulu sebelum masuk pembukuan, tidak pernah auto-save.</p></div>' : '') +
   '<div class="card" id="set-data"><h3>Data & Backup</h3><div class="csub">Data toko milik klien, bukan disandera aplikasi</div>' +
     '<p style="line-height:1.7;margin-top:0">Backup otomatis tersinkron ke cloud (Firestore) setiap ada perubahan saat online. Unduh salinan lengkap kapan saja:</p>' +
     '<button class="btn" id="st-backup">Unduh backup semua data (JSON)</button> ' +
@@ -2840,7 +2859,7 @@ function vPengaturan() {
     '<p style="line-height:1.7;margin-top:0">Cara pakai singkat: <b>Kasir</b> cari barang lewat popup/scan lalu Bayar · <b>Pembukuan</b> (Admin) foto nota pembelian, cek, simpan, kas masuk/keluar di dalamnya ' + (isPcShortcutDevice() ? '· <b>Pengaturan → Shortcut</b> atur tombol keyboard (PC saja) ' : '') + '· <b>Barang &amp; Stok</b> atur satuan, harga, dan modal · <b>Buku Hutang</b> catat kasbon dan pembayaran · <b>Laporan</b> omzet/laba, kalender tanggal, cetak PDF · <b>Pengaturan</b> tulisan struk, metode bayar, dan printer · <b>Riwayat Update</b> siapa mengubah apa.</p>' +
     (state.auditLog && state.auditLog.length ? '<div style="height:18px"></div><h3>Catatan keamanan</h3><div class="csub">Pembatalan, retur, penyesuaian stok — siapa & kapan</div><div style="line-height:1.8">' +
       state.auditLog.slice(0,8).map(function(a){ return dateText(a.ts) + ' · <b>' + esc(a.action) + '</b> ' + esc(a.detail) + ' oleh ' + esc(a.by); }).join('<br>') + '</div>' : '') +
-    '</div></div>';
+    '</div>' + changelogHtml() + '</div>';
   var pv = document.createElement('div');
   pv.id = 'set-preview'; pv.innerHTML = '<div style="height:16px"></div><div class="card"><h3>Preview struk — persis hasil cetak</h3><div class="csub">Kiri 58mm (32 karakter), kanan 80mm (48 karakter). Berubah langsung saat tulisan diedit.</div>' +
     '<div style="margin-bottom:12px"><label class="f">Contoh preview</label><select class="inp" id="pv-mode" style="width:220px"><option value="lunas">Lunas (bayar lebih, ada kembalian)</option><option value="hutang">Hutang (bayar sebagian)</option><option value="hutangpenuh">Hutang penuh (belum bayar)</option></select></div>' +
@@ -2869,7 +2888,7 @@ function vPengaturan() {
   renderPreview();
   var logoData = s.logo || '', logoRaster = s.logoRaster || '';
   function showSetCat(cat) {
-    ['set-toko','set-kasir','set-printer','set-shortcut','set-fitur','set-portal','set-data','set-panduan'].forEach(function (id) {
+    ['set-toko','set-kasir','set-printer','set-shortcut','set-fitur','set-portal','set-data','set-panduan','set-changelog'].forEach(function (id) {
       var el = document.getElementById(id); if (el) el.style.display = id === cat ? '' : 'none';
     });
     var pvEl = document.getElementById('set-preview'); if (pvEl) pvEl.style.display = cat === 'set-toko' ? '' : 'none';
@@ -2881,8 +2900,8 @@ function vPengaturan() {
   bindShortcutSettings();
   $$('[data-feature]').forEach(function (c) { c.onchange = function () { setFeature(c.dataset.feature, c.checked); }; });
   if (session.user.role !== 'Admin') $$('#st-lowwarn,#st-lunas,#st-showpoints,#st-showpromo,#st-showdiskon,[data-payset]').forEach(function (el) { el.disabled = true; el.title = 'Khusus Admin — Pengaturan → Fitur On/Off'; });
-  var __ps = $('#portal-save'); if (__ps) __ps.onclick = function () { try { localStorage.setItem('rgc-portal-url', $('#portal-url').value.trim()); localStorage.setItem('rgc-portal-key', $('#portal-key').value.trim()); } catch (e) {} audit('Portal nota dikonfigurasi', portalReady() ? 'alamat + kunci aplikasi tersimpan di perangkat ini' : 'konfigurasi portal belum lengkap'); save(); toast(portalReady() ? 'Portal tersambung di perangkat ini.' : 'Konfigurasi portal belum lengkap.'); };
-  var __pc = $('#portal-clear'); if (__pc) __pc.onclick = function () { try { localStorage.removeItem('rgc-portal-url'); localStorage.removeItem('rgc-portal-key'); } catch (e) {} audit('Portal nota diputus', 'konfigurasi portal dihapus dari perangkat ini'); save(); pengaturanCat = 'set-portal'; renderApp(); toast('Portal diputus dari perangkat ini.'); };
+  var __ps = $('#portal-save'); if (__ps) __ps.onclick = function () { try { localStorage.removeItem('rgc-portal-off'); var __pu=$('#portal-url').value.trim(), __pk=$('#portal-key').value.trim(); if (__pu) localStorage.setItem('rgc-portal-url', __pu); else localStorage.removeItem('rgc-portal-url'); if (__pk) localStorage.setItem('rgc-portal-key', __pk); else localStorage.removeItem('rgc-portal-key'); } catch (e) {} audit('Portal nota dikonfigurasi', portalReady() ? 'alamat + kunci aplikasi tersimpan di perangkat ini' : 'konfigurasi portal belum lengkap'); save(); toast(portalReady() ? 'Portal tersambung di perangkat ini.' : 'Konfigurasi portal belum lengkap.'); };
+  var __pc = $('#portal-clear'); if (__pc) __pc.onclick = function () { try { localStorage.setItem('rgc-portal-off','1'); localStorage.removeItem('rgc-portal-url'); localStorage.removeItem('rgc-portal-key'); } catch (e) {} audit('Portal nota diputus', 'konfigurasi portal dihapus dari perangkat ini'); save(); pengaturanCat = 'set-portal'; renderApp(); toast('Portal diputus dari perangkat ini.'); };
   showSetCat(document.getElementById(pengaturanCat) ? pengaturanCat : 'set-toko');
   var __storeBefore = JSON.parse(JSON.stringify(state.store || {}));
   /* Simpan per-field: hanya field yang disentuh yang diubah, kategori
@@ -3312,7 +3331,7 @@ window.addEventListener('beforeinstallprompt', function (e) {
   var bar = document.createElement('div');
   bar.id = 'installbar';
   bar.style.cssText = 'position:fixed;left:14px;right:14px;bottom:86px;z-index:80;background:#0b1220;color:#fff;border-radius:16px;padding:16px;display:flex;gap:12px;align-items:center;box-shadow:0 14px 40px rgba(0,0,0,.35)';
-  bar.innerHTML = '<div style="flex:1"><b>Install RGC POS beta 2.0.0 di perangkat ini?</b><div style="color:#b9c7dd;font-size:13px;margin-top:3px">Jadi aplikasi layar penuh, tetap jalan offline, tidak hilang kena tombol Back.</div></div>' +
+  bar.innerHTML = '<div style="flex:1"><b>Install RGC POS beta 2.1.0 di perangkat ini?</b><div style="color:#b9c7dd;font-size:13px;margin-top:3px">Jadi aplikasi layar penuh, tetap jalan offline, tidak hilang kena tombol Back.</div></div>' +
     '<button class="btn" id="install-yes">Install</button><button class="btn ghost" id="install-no" style="color:#fff;border-color:#445">Nanti</button>';
   document.body.appendChild(bar);
   document.getElementById('install-yes').onclick = function () { bar.remove(); deferredInstall.prompt(); deferredInstall.userChoice.then(function () { deferredInstall = null; }); };
@@ -3403,7 +3422,8 @@ document.addEventListener('keydown', function (e) {
 })();
 pullFirestore();
 /* Peringatan bulanan untuk Admin: unduh backup data (Pengaturan → Data & Backup). */
-setTimeout(function () {
+function maybeMonthlyBackup() {
+  if (document.getElementById('modalwrap') && document.getElementById('modalwrap').classList.contains('open')) { setTimeout(maybeMonthlyBackup, 15000); return; }
   if (!session || session.user.role !== 'Admin' || !feat('backupBulanan')) return;
   var last = Number(localStorage.getItem('rgc-last-backup') || 0);
   if (Date.now() - last > 30 * 86400000) {
@@ -3419,7 +3439,8 @@ setTimeout(function () {
       closeModal(); toast('Backup data terunduh.');
     };
   }
-}, 2500);
+}
+setTimeout(maybeMonthlyBackup, 2500);
 /* Aplikasi Windows: status + ukuran kertas printer dibaca dari daftar
    printer Windows (POS-58/micro = 58mm, Epson 80/82 = 80mm). Dibaca saat
    aplikasi dibuka (termasuk sesudah update/restart), tiap masuk

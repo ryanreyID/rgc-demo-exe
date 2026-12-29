@@ -1,4 +1,4 @@
-/* RGC POS beta 2.0.0 — core logic (multi-unit stock, cart, debt). RG Studio, creator @ryanreynaldy. */
+/* RGC POS beta 2.1.0 — core logic (multi-unit stock, cart, debt). RG Studio, creator @ryanreynaldy. */
 (function (root) {
   'use strict';
   function fmtRp(n) {
