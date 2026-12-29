@@ -1,5 +1,5 @@
 /* RGC Demo — Web POS toko sembako & grosir
-   Versi: 1.0.13 (29 Des 2026) — Kasir popup + keranjang penuh, Shortcut di Pengaturan, Pembukuan + Kas
+   Versi: 1.0.14 (29 Des 2026) — status printer Windows/USB jujur di Kasir & Pengaturan
    Lisensi: RG Studio, creator @ryanreynaldy
    Struktur: js/core.js = logika murni (konversi stok, keranjang, hutang, struk ESC/POS) + test-core.js
              js/app.js  = UI + state (localStorage) + semua layar
@@ -217,7 +217,7 @@ function renderLogin() {
       '<div><b>Cetak tanpa dialog</b><span>Struk thermal Bluetooth ESC/POS, tanpa persetujuan print Chrome</span></div>' +
       '<div><b>Role karyawan</b><span>Admin, Manager, Kasir — username, shift, dan hak akses terpisah</span></div>' +
     '</div></div>' +
-    '<div class="login-foot">RGC Demo v1.0.13 · RG Studio · creator @ryanreynaldy · Demo presentasi — data contoh, bukan data toko asli</div></div>' +
+    '<div class="login-foot">RGC Demo v1.0.14 · RG Studio · creator @ryanreynaldy · Demo presentasi — data contoh, bukan data toko asli</div></div>' +
   '<div class="login-panel"><div class="login-card">' +
     '<h2>Masuk kasir</h2><p class="sub">Masukkan username dan password karyawan. Setiap penjualan tercatat atas nama karyawan yang bertugas.</p>' +
     '<label class="f">Username</label><input class="inp" id="login-user" placeholder="admin" value="admin" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other">' +
@@ -306,7 +306,7 @@ function renderApp() { var m0 = document.getElementById('main'); if (m0) m0.styl
   var sh = session.shift;
   $('#app').innerHTML =
   '<aside class="sidebar">' +
-    '<div class="logo"><div class="logo-mark">' + icon('M3 4h2l2.4 12.2a1.8 1.8 0 0 0 1.8 1.4h8.9a1.8 1.8 0 0 0 1.8-1.4L21.5 8H6M10 21h.01M18 21h.01') + '</div><div><b>RGC POS</b><small>Demo v1.0.13</small></div></div>' +
+    '<div class="logo"><div class="logo-mark">' + icon('M3 4h2l2.4 12.2a1.8 1.8 0 0 0 1.8 1.4h8.9a1.8 1.8 0 0 0 1.8-1.4L21.5 8H6M10 21h.01M18 21h.01') + '</div><div><b>RGC POS</b><small>Demo v1.0.14</small></div></div>' +
     '<nav class="nav">' + navItems.map(function (n) {
       return '<button data-nav="' + n[0] + '" title="' + n[1] + '" class="' + (view === n[0] ? 'on' : '') + '">' + icon(n[2]) + '<span>' + n[1] + '</span></button>';
     }).join('') + '</nav>' +
@@ -339,6 +339,7 @@ function renderApp() { var m0 = document.getElementById('main'); if (m0) m0.styl
   };
   if (view !== 'kasir') document.body.classList.remove('kasirlock');
   ({ dashboard: vDashboard, kasir: vKasir, barang: vBarang, pelanggan: vPelanggan, hutang: vHutang, pembukuan: vPembukuan, laporan: vLaporan, karyawan: vKaryawan, pengaturan: vPengaturan, riwayat: vRiwayat })[view]();
+  if (view === 'kasir' || view === 'pengaturan') refreshWinPrinter();
   if (__formSnap) {
     Object.keys(__formSnap).forEach(function (id) {
       if (id.indexOf('payset-') === 0) {
@@ -703,7 +704,7 @@ function renderCart() {
   (cartMeta.method === 'Hutang' ? '<div class="demo-note" style="margin:0 0 12px">Masuk <b>Buku Hutang</b> atas nama pelanggan terpilih. Pilih pelanggan dulu ya.</div>' : '') +
   '<button class="btn block" id="btnpay" style="padding:15px;font-size:16.5px" ' + (cart.length ? '' : 'disabled') + '>Bayar ' + C.fmtRp(t.total) + scLabel('bayar') + '</button>' +
   '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;margin-top:9px"><button class="btn ghost sm" id="btnclearcart" style="min-width:0">Kosongkan' + scLabel('kosongkan') + '</button><button class="btn ghost sm" id="btnholdbill" style="min-width:0">Tahan bill' + scLabel('tahan') + '</button><button class="btn ghost sm" id="btndelcustomer" style="min-width:0">Ganti pelanggan' + scLabel('gantipelanggan') + '</button>' +
-  '<div class="btn ghost sm" style="min-width:0;text-align:center;cursor:default;pointer-events:none">' + esc(printerStatusText()) + '</div></div>';
+  '<div class="btn ghost sm" id="printerstatus" style="min-width:0;text-align:center;cursor:default;pointer-events:none">' + esc(printerStatusText()) + '</div></div>';
   var ci = $('#cartitems'); if (ci) ci.scrollTop = ci.scrollHeight;
   $$('[data-inc]').forEach(function (b) { b.onclick = function () { cart[+b.dataset.inc].qty += 1; save(); renderCart(); var si = $('#kasirsearch'); if (si) si.focus(); }; });
   $$('[data-dec]').forEach(function (b) { b.onclick = function () { var l = cart[+b.dataset.dec]; l.qty -= 1; if (l.qty <= 0) cart.splice(+b.dataset.dec, 1); save(); renderCart(); var si = $('#kasirsearch'); if (si) si.focus(); }; });
@@ -978,9 +979,39 @@ function bytesToBase64(bytes) {
 var androidPrinter = (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.RgcPrinter) || null;
 var androidBtAddr = '', androidBtName = '';
 try { androidBtAddr = localStorage.getItem('rgc-android-printer-addr') || ''; androidBtName = localStorage.getItem('rgc-android-printer-name') || ''; } catch (e) {}
-function printerConnected() { return !!(btChar || usbDev || (androidPrinter && androidBtAddr)); }
+/* Status printer jujur per jalur:
+   - EXE Windows: daftar printer Windows (POS-58/Epson/USB) dibaca lewat
+     rgcNative.printerInfo() — printer yang sama yang dipakai cetak RAW.
+     Dulu status hanya kenal Bluetooth/WebUSB, jadi printer USB Windows
+     yang tersambung dan bisa tes cetak tetap tertulis "Terputus".
+   - APK Android: Bluetooth SPP tersimpan. Web: BLE/WebUSB tersambung. */
+var winPrinter = null; /* {name, paper} dari Windows, null = tidak ada */
+var winPrinterBusy = false;
+function refreshWinPrinter() {
+  if (!(window.rgcNative && window.rgcNative.printerInfo) || winPrinterBusy) return Promise.resolve(winPrinter);
+  winPrinterBusy = true;
+  return window.rgcNative.printerInfo().then(function (info) {
+    winPrinterBusy = false;
+    var lama = winPrinter ? winPrinter.name : '';
+    winPrinter = (info && info.name) ? info : null;
+    if (winPrinter && winPrinter.paper && state.store.paper !== winPrinter.paper) {
+      state.store.paper = winPrinter.paper; save();
+      toast('Printer terdeteksi: ' + winPrinter.name + ' · kertas ' + winPrinter.paper + 'mm');
+    }
+    if ((winPrinter ? winPrinter.name : '') !== lama) updatePrinterStatusUi();
+    return winPrinter;
+  }).catch(function () { winPrinterBusy = false; return winPrinter; });
+}
+function updatePrinterStatusUi() {
+  var el = document.getElementById('printerstatus');
+  if (el) el.textContent = printerStatusText();
+  var el2 = document.getElementById('st-printerstatus');
+  if (el2) el2.textContent = printerStatusText().replace('Printer: ', '');
+}
+function printerConnected() { return !!(btChar || usbDev || (androidPrinter && androidBtAddr) || winPrinter); }
 function printerStatusText() {
   if (androidPrinter && androidBtAddr) return 'Printer: Tersambung · ' + androidBtName;
+  if (winPrinter) return 'Printer: Tersambung · ' + winPrinter.name;
   if (btChar) return 'Printer: Tersambung' + (btName ? ' · ' + btName : '');
   if (usbDev) return 'Printer: Tersambung · ' + usbName;
   return 'Printer: Terputus';
@@ -1107,6 +1138,7 @@ function applyPrintStyle() {
 function printNative(txt, tx) {
   if (window.rgcNative.printRaw) {
     return window.rgcNative.printRaw(bytesToBase64(escposBytes(txt)), state.store.paper || '58').then(function (r) {
+      refreshWinPrinter();
       if (r && r.success) { toast('Struk tercetak ESC/POS: ' + r.printer); return markPrinted(tx, true, 'Windows ESC/POS ' + (r.printer || '')); }
       throw new Error((r && r.reason) || 'RAW ditolak');
     }).catch(function (e) {
@@ -1120,6 +1152,7 @@ function printNativeHtml(txt, tx, cadangan) {
   var pw2 = state.store.paper === '80' ? 72 : 44;
   var html = '<html><head><meta charset=utf-8><style>@page{size:' + (state.store.paper || '58') + 'mm auto;margin:0}body{margin:0}pre{font-family:Consolas,monospace;font-size:' + (state.store.paper === '80' ? '11px' : '9.5px') + ';font-weight:700;color:#000;line-height:1.45;white-space:pre;width:' + pw2 + 'mm;margin:0 auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body><pre>' + esc(txt) + '</pre></body></html>';
   return window.rgcNative.printSilent(html).then(function (r) {
+    refreshWinPrinter();
     if (r && r.success) { toast('Struk tercetak' + (cadangan ? ' (cadangan)' : '') + ': ' + r.printer); return markPrinted(tx, true, 'Windows ' + (cadangan ? 'cadangan HTML ' : '') + (r.printer || '')); }
     toast('Cetak gagal: ' + (r && r.reason)); return markPrinted(tx, false, 'Windows');
   }).catch(function (e) { toast('Cetak gagal: ' + e.message); return markPrinted(tx, false, 'Windows'); });
@@ -1754,7 +1787,7 @@ function vLaporan() {
         return tr([esc(n), x.n, C.fmtRp(x.total)]); }).join('')) +
       '<h3>Per metode bayar</h3>' + tbl(['Metode','Total'], rows(byMethod, function(x){ return x; }).map(function(n){
         return tr([n, C.fmtRp(byMethod[n])]); }).join('')) +
-      '<p style="color:#64748f;font-size:12px">RGC Demo v1.0.13 · RG Studio · creator @ryanreynaldy</p></div>';
+      '<p style="color:#64748f;font-size:12px">RGC Demo v1.0.14 · RG Studio · creator @ryanreynaldy</p></div>';
     audit('Cetak laporan', rangeLabel + ' · omzet ' + C.fmtRp(omzet) + ' · ' + txs.length + ' transaksi'); save();
     window.print();
   };
@@ -2509,9 +2542,9 @@ function vPengaturan() {
   '<div class="card" id="set-savebar"><div class="demo-note" style="margin:0">Isi tulisan struk bebas ditambah apa pun. Tapi <b>layout fix per ukuran</b>: 58mm = 32 karakter, 80mm = 48 karakter, garis tepi terkunci dan tidak bisa dicustom. Tulisan yang melebihi lebar otomatis turun ke baris bawah di dalam batas itu.</div>' +
     '<div style="height:16px"></div>' +
     '<button class="btn ghost" id="st-test">Tes struk</button></div>' +
-  '<div class="card" id="set-versi"><h3>Versi & Pembaruan</h3><div class="csub">RGC Demo <span id="st-version">v1.0.13</span></div><button class="btn" id="st-checkupdate">Cek pembaruan</button> <span id="st-updatemsg" style="color:var(--mut)"></span></div>' +
+  '<div class="card" id="set-versi"><h3>Versi & Pembaruan</h3><div class="csub">RGC Demo <span id="st-version">v1.0.14</span></div><button class="btn" id="st-checkupdate">Cek pembaruan</button> <span id="st-updatemsg" style="color:var(--mut)"></span></div>' +
   '<div class="card" id="set-printer"><h3>Printer</h3><div class="csub">' + (window.rgcNative ? 'Aplikasi Windows: cetak diam ke printer Windows (POS-58 / Epson), tanpa pairing, tanpa dialog.' : androidPrinter ? 'Aplikasi Android: printer Bluetooth langsung (classic/SPP + BLE), tanpa dialog. Pasangkan printer dulu di Pengaturan Bluetooth HP/tablet.' : 'HP/tablet: printer Bluetooth langsung tanpa dialog.') + ' Kertas ' + (s.paper || '58') + 'mm.</div>' +
-    (window.rgcNative ? '<p style="line-height:1.7;margin-top:0"><b>Printer Windows terdeteksi otomatis saat cetak.</b> Pastikan POS-58/Epson terpasang di Windows.</p><button class="btn" id="st-test2">Tes cetak</button><input type="hidden" id="st-method" value="browser"><input type="hidden" id="st-ip" value="' + esc(s.printerIp || '') + '">' :
+    (window.rgcNative ? '<p style="line-height:1.7;margin-top:0"><b>Status: <span id="st-printerstatus">' + esc(printerStatusText().replace('Printer: ', '')) + '</span></b><br>Printer Windows (POS-58/Epson/USB) dibaca otomatis dari daftar printer Windows, sama dengan yang dipakai mencetak. Colok printer USB lalu status berubah sendiri.</p><button class="btn" id="st-test2">Tes cetak</button><input type="hidden" id="st-method" value="browser"><input type="hidden" id="st-ip" value="' + esc(s.printerIp || '') + '">' :
     '<p style="line-height:1.7;margin-top:0"><b>Status: ' + esc(printerStatusText().replace('Printer: ', '')) + '</b></p>' +
     '<button class="btn" id="st-bt">Sambungkan Bluetooth</button> <button class="btn ghost" id="st-test2">Tes cetak</button>' +
     '<input type="hidden" id="st-method" value="bluetooth"><input type="hidden" id="st-ip" value="' + esc(s.printerIp || '') + '">') +
@@ -3076,16 +3109,14 @@ setTimeout(function () {
     };
   }
 }, 2500);
-/* Aplikasi Windows: deteksi printer terpasang, ukuran kertas ikut otomatis
-   (POS-58/micro = 58mm, Epson 80/82 = 80mm) tanpa pilih manual. */
+/* Aplikasi Windows: status + ukuran kertas printer dibaca dari daftar
+   printer Windows (POS-58/micro = 58mm, Epson 80/82 = 80mm). Dibaca saat
+   aplikasi dibuka (termasuk sesudah update/restart), tiap masuk
+   Kasir/Pengaturan, sesudah cetak, dan berkala 10 detik — colok/cabut
+   printer USB langsung kelihatan di status Kasir. */
 if (window.rgcNative && window.rgcNative.printerInfo) {
-  window.rgcNative.printerInfo().then(function (info) {
-    if (info && info.paper && state.store.paper !== info.paper) {
-      state.store.paper = info.paper; save();
-      toast('Printer terdeteksi: ' + info.name + ' · kertas ' + info.paper + 'mm');
-      if (session) renderApp();
-    }
-  }).catch(function () {});
+  refreshWinPrinter();
+  setInterval(function () { if (!document.hidden) refreshWinPrinter(); }, 10000);
 }
 /* Update otomatis: cek data master terbaru tiap 5 detik saat online.
    Perubahan harga/barang dari perangkat lain langsung tampil tanpa refresh. */

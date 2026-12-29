@@ -34,11 +34,15 @@ ipcMain.handle('app-version', () => app.getVersion());
 // Deteksi printer Windows untuk ukuran kertas otomatis: POS-58/micro = 58mm, Epson 80/82 = 80mm.
 // Pilih printer thermal eksplisit: Epson TM-T82 / POS-58 / RPP02N / micro,
 // walau bukan printer default Windows. Default hanya cadangan terakhir.
+const BUKAN_PRINTER = /pdf|xps|onenote|fax|send to|microsoft print|adobe|virtual|anydesk|teamviewer/i;
 function pilihPrinter(printers) {
   const cocok = (p, re) => re.test(p.name + ' ' + (p.displayName || ''));
-  return printers.find(p => cocok(p, /epson|tm-?t8/i))
-      || printers.find(p => cocok(p, /pos-?58|rpp02|micro/i))
-      || printers.find(p => p.isDefault)
+  const nyata = printers.filter(p => !cocok(p, BUKAN_PRINTER));
+  return nyata.find(p => cocok(p, /epson|tm-?t8/i))
+      || nyata.find(p => cocok(p, /pos-?58|rpp02|micro/i))
+      || nyata.find(p => cocok(p, /thermal|receipt|printer/i))
+      || nyata.find(p => p.isDefault)
+      || nyata[0]
       || null;
 }
 function kertasPrinter(p) {
@@ -51,7 +55,7 @@ ipcMain.handle('printer-info', async (event) => {
     const main = BrowserWindow.fromWebContents(event.sender);
     const target = pilihPrinter(await main.webContents.getPrintersAsync());
     if (!target) return null;
-    return { name: target.name, paper: kertasPrinter(target) };
+    return { name: target.displayName || target.name, paper: kertasPrinter(target) };
   } catch (e) { return null; }
 });
 // Cetak ESC/POS asli (RAW) lewat spooler Windows, sama seperti Android.
