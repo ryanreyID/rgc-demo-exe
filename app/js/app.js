@@ -1,11 +1,11 @@
-/* RGC POS beta 2.1.0 — Web POS toko sembako & grosir
-   Versi: beta 2.1.0 (29 Des 2026) — hutang wajib nama pelanggan; label shortcut hanya PC/EXE
+/* RGC POS beta 2.1.1 — Web POS toko sembako & grosir
+   Versi: beta 2.1.1 (29 Des 2026) — hutang wajib nama pelanggan; label shortcut hanya PC/EXE
    Lisensi: RG Studio, creator @ryanreynaldy
    Struktur: js/core.js = logika murni (konversi stok, keranjang, hutang, struk ESC/POS) + test-core.js
              js/app.js  = UI + state (localStorage) + semua layar
              index.html = CSS + shell. Tanpa build step: buka lewat server statis / Firebase Hosting.
    Ryan akan ikut coding dari PC — jaga kode tetap rapi dan berlabel bagian. */
-/* RGC POS beta 2.1.0 — Web POS. RG Studio, creator @ryanreynaldy.
+/* RGC POS beta 2.1.1 — Web POS. RG Studio, creator @ryanreynaldy.
    Web POS toko sembako & grosir. */
 (function () {
 'use strict';
@@ -267,7 +267,7 @@ function renderLogin() {
   if (!loginPick) loginPick = state.users[0].id;
   $('#login').innerHTML =
   '<div class="login-brand"><div>' +
-    '<div class="logo"><div class="logo-mark"><img src="logo-wa.png" alt="RGC POS"></div><div><b>RGC POS</b><small>Web POS Toko Sembako &amp; Grosir beta 2.1.0</small></div></div>' +
+    '<div class="logo"><div class="logo-mark"><img src="logo-wa.png" alt="RGC POS"></div><div><b>RGC POS</b><small>Web POS Toko Sembako &amp; Grosir beta 2.1.1</small></div></div>' +
      '<div style="height:36px"></div><h1>Kasir &amp; stok<br><em>multi-satuan</em></h1>' +
     '<p>Untuk toko sembako dan grosir: jual per piece sampai karung, stok dan harga tiap satuan tercatat rapi.</p>' +
     '<div style="height:22px"></div><div class="feat">' +
@@ -275,7 +275,7 @@ function renderLogin() {
       '<div><b>Struk thermal</b><span>58mm dan 80mm</span></div>' +
       '<div><b>Role karyawan</b><span>Admin, Manager, Kasir</span></div>' +
     '</div></div>' +
-    '<div class="login-foot">RGC POS beta 2.1.0 · RG Studio · creator @ryanreynaldy</div></div>' +
+    '<div class="login-foot">RGC POS beta 2.1.1 · RG Studio · creator @ryanreynaldy</div></div>' +
   '<div class="login-panel"><div class="login-card">' +
     '<h2>Masuk kasir</h2><p class="sub">Masukkan username dan password karyawan. Setiap penjualan tercatat atas nama karyawan yang bertugas.</p>' +
     '<label class="f">Username</label><input class="inp" id="login-user" placeholder="Username" value="" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other">' +
@@ -360,7 +360,7 @@ function renderApp() { var m0 = document.getElementById('main'); if (m0) m0.styl
   var sh = session.shift;
   $('#app').innerHTML =
   '<aside class="sidebar">' +
-    '<div class="logo"><div class="logo-mark"><img src="logo-wa.png" alt="RGC POS"></div><div><b>RGC POS</b><small>Web POS beta 2.1.0</small></div></div>' +
+    '<div class="logo"><div class="logo-mark"><img src="logo-wa.png" alt="RGC POS"></div><div><b>RGC POS</b><small>Web POS beta 2.1.1</small></div></div>' +
     '<nav class="nav">' + navItems.map(function (n) {
       return '<button data-nav="' + n[0] + '" title="' + n[1] + '" class="' + (view === n[0] ? 'on' : '') + '">' + icon(n[2]) + '<span>' + n[1] + '</span></button>';
     }).join('') + '</nav>' +
@@ -413,7 +413,7 @@ function topbar(title, sub, extra) {
     '<span class="pill" title="Status penyimpanan & sinkron">' + syncStatusText() + '</span><button class="btn ghost sm" id="btntheme" title="Tema terang/gelap">' + (deviceTheme() === 'gelap' ? 'Terang' : 'Gelap') + '</button></div>';
 }
 function openModal(html, wide) { var m = $('#modalbox'); m.className = 'modal' + (wide ? ' wide' : ''); m.innerHTML = html; $('#modalwrap').classList.add('open'); }
-function closeModal() { if (typeof stopScan === 'function') stopScan();
+function closeModal() { if (typeof stopScan === 'function') stopScan(); if (window.__stopNotaCam) window.__stopNotaCam();
   if (window.__receiptOpen && window.__receiptTx && !window.__receiptDone) {
     var rtx = window.__receiptTx;
     if (!state.heldBills.some(function(h){ return h.receiptTxId === rtx.id; })) {
@@ -1855,7 +1855,7 @@ function vLaporan() {
         return tr([esc(n), x.n, C.fmtRp(x.total)]); }).join('')) +
       '<h3>Per metode bayar</h3>' + tbl(['Metode','Total'], rows(byMethod, function(x){ return x; }).map(function(n){
         return tr([n, C.fmtRp(byMethod[n])]); }).join('')) +
-      '<p style="color:#64748f;font-size:12px">RGC POS beta 2.1.0 · RG Studio · creator @ryanreynaldy</p></div>';
+      '<p style="color:#64748f;font-size:12px">RGC POS beta 2.1.1 · RG Studio · creator @ryanreynaldy</p></div>';
     audit('Cetak laporan', rangeLabel + ' · omzet ' + C.fmtRp(omzet) + ' · ' + txs.length + ' transaksi'); save();
     window.print();
   };
@@ -1963,16 +1963,14 @@ function vRiwayat(){
    Ryan 29 Des 2026: Pembukuan hanya Admin yang bisa masuk/lihat.
    Manager/Kasir menu tidak tampil dan akses langsung ditolak.
    Harga modal + foto nota di dalamnya ikut terkunci Admin.
-   Portal AI dibuat nanti terpisah; aplikasi siap disambungkan lewat
-   satu titik konfigurasi di Pengaturan (alamat + kunci aplikasi
-   perangkat ini). Tidak ada API key penyedia yang ditanam di aplikasi.
+   AI baca nota tersambung bawaan; tidak ada API key penyedia
+   yang ditanam di aplikasi.
    Foto nota: dikompresi lalu disimpan di IndexedDB perangkat ini saja,
    tidak ditanam ke state Firestore (batas 900.000) dan tidak tampil
-   di perangkat lain sampai portal/storage nanti ada. */
-/* Portal AI RG tersambung bawaan semua sistem (web/EXE/APK) beta 2.1.0.
-   Kunci di bawah kunci APLIKASI khusus RGC POS (bisa dicabut + dibatasi
-   500 scan/bulan di portal), BUKAN API key penyedia — kunci penyedia
-   hanya di server portal. Admin bisa mengganti/memutus per perangkat
+   di perangkat lain. */
+/* AI baca nota tersambung bawaan semua sistem (web/EXE/APK) beta 2.1.1.
+   Kunci di bawah kunci APLIKASI khusus RGC POS (bisa dicabut + dibatasi),
+   BUKAN API key penyedia. Admin bisa memutus/menyambungkan per perangkat
    di Pengaturan. Hasil baca hanya mengisi form, tidak auto-save. */
 var PORTAL_DEFAULT_URL = 'https://portal-ai-rg.ryanrg.workers.dev/v1/nota';
 var PORTAL_APP_KEY = 'rgapp_4403ec69e728e33db6681d7bb8fc605e1f0999f651efc7e2';
@@ -1985,8 +1983,11 @@ function portalCfg() {
 }
 function portalReady() { var c = portalCfg(); return !!(c.url && c.key); }
 function portalStatusText() {
-  return portalReady() ? 'Portal AI RG tersambung — foto nota dibaca portal, hasil tetap dicek Admin dulu sebelum disimpan.'
-    : 'Portal diputus di perangkat ini — input manual + foto nota tetap bisa. Sambungkan lagi di Pengaturan → Pembukuan & Portal (Admin).';
+  return portalReady() ? 'AI TERSAMBUNG — foto nota dibaca otomatis, hasil tetap dicek Admin dulu sebelum disimpan.'
+    : 'AI belum tersambung — input manual + foto nota tetap bisa. Sambungkan lagi di Pengaturan → Pembukuan & AI (Admin).';
+}
+function cleanAiText(x) {
+  return String(x || '').replace(/portal ai rg|portal|ocr\.space|cloudflare|gemma|groq|openrouter|nemotron|qwen/gi, 'AI');
 }
 function notaPhotoDb() {
   return new Promise(function (resolve, reject) {
@@ -2074,7 +2075,7 @@ function parseRpText(x) {
   var v = String(x || '').replace(/rp/gi, '').replace(/\./g, '').replace(',', '.').replace(/[^0-9.]/g, '');
   return Math.round(parseFloat(v) || 0);
 }
-/* Parser lokal untuk teks mentah dari portal (OCR): baris yang memuat
+/* Parser lokal untuk teks mentah hasil baca AI: baris yang memuat
    qty + harga + total dikenali; sisanya dibiarkan untuk dicek manusia. */
 function parseNotaText(text) {
   var lines = [], total = 0, supplier = '', date = '';
@@ -2128,7 +2129,7 @@ function vPembukuan() {
     '<div class="grid kpis">' +
       '<div class="card kpi"><div class="lab">Belanja periode ini</div><div class="val">' + C.fmtRp(totalBelanja) + '</div><div class="hint">' + list.length + ' nota tersimpan</div></div>' +
       '<div class="card kpi"><div class="lab">Perlu cek</div><div class="val">' + perluCek + ' nota</div><div class="hint">total baris tidak sama total nota</div></div>' +
-      '<div class="card kpi"><div class="lab">Portal baca nota</div><div class="val" style="font-size:19px">' + (portalReady() ? 'Tersambung' : 'Belum tersambung') + '</div><div class="hint">' + esc(portalStatusText()) + '</div></div>' +
+      '<div class="card kpi"><div class="lab">Baca nota otomatis</div><div class="val" style="font-size:19px">' + (portalReady() ? 'AI TERSAMBUNG' : 'AI belum tersambung') + '</div><div class="hint">' + esc(portalStatusText()) + '</div></div>' +
     '</div><div style="height:14px"></div>' +
     '<div class="card"><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px">' + rangeSelect('book-range', pembukuanRange) +
       '<input class="inp" id="book-search" placeholder="Cari supplier / barang / nomor nota…" style="flex:1;min-width:200px"></div>' +
@@ -2151,7 +2152,7 @@ function vPembukuan() {
         '<div class="row-actions"><button class="btn ghost sm rowbtn" data-bookview="' + x.id + '">Lihat</button>' +
         '<button class="btn ghost sm rowbtn" data-bookedit="' + x.id + '">Edit</button>' +
         '<button class="btn ghost sm rowbtn" data-bookdel="' + x.id + '">Hapus</button></div></div>';
-    }).join('') : '<div class="empty"><b>Belum ada nota pembelian</b>Foto nota dari sales, cek hasil bacanya, lalu simpan. Tanpa portal pun bisa input manual.</div>';
+    }).join('') : '<div class="empty"><b>Belum ada nota pembelian</b>Foto nota dari sales, cek hasil bacanya, lalu simpan. Tanpa AI pun bisa input manual.</div>';
     $$('[data-bookview]').forEach(function (b) { b.onclick = function () { viewPurchase(findPurchase(b.dataset.bookview)); }; });
     $$('[data-bookedit]').forEach(function (b) { b.onclick = function () { purchaseForm(findPurchase(b.dataset.bookedit), null); }; });
     $$('[data-bookdel]').forEach(function (b) { b.onclick = function () { deletePurchase(findPurchase(b.dataset.bookdel)); }; });
@@ -2182,11 +2183,19 @@ function purchaseForm(existing, draft) {
     '<p class="msub">Foto/scan nota dari sales, lalu <b>cek dan betulkan dulu</b>. Tidak ada yang masuk pembukuan sebelum tombol simpan ditekan. Khusus Admin.</p>' +
     '<div class="demo-note" style="margin:0 0 14px">' + esc(portalStatusText()) + '</div>' +
     '<div class="formgrid">' +
-      '<div><label class="f">Foto nota (kamera / galeri)</label><input class="inp" id="pb-photo" type="file" accept="image/*" capture="environment">' +
-      '<div id="pb-photostatus" style="color:var(--mut);font-size:12.5px;margin-top:5px">' + (existing && existing.photoId ? 'Foto nota tersimpan di perangkat ini. Pilih foto baru untuk mengganti.' : 'Foto dikompresi dan disimpan di perangkat ini saja, tidak ikut state cloud.') + '</div>' +
+      '<div><label class="f">Foto nota</label>' +
+      '<div style="display:flex;gap:9px;flex-wrap:wrap"><button class="btn" id="pb-camera" type="button" style="flex:1;min-width:150px">Kamera langsung</button>' +
+      '<button class="btn ghost" id="pb-gallery" type="button" style="flex:1;min-width:130px">Galeri / file</button></div>' +
+      '<input id="pb-photo" type="file" accept="image/*" style="display:none">' +
+      '<input id="pb-photo-camera" type="file" accept="image/*" capture="environment" style="display:none">' +
+      '<div id="pb-campanel" style="display:none;margin-top:10px"><video id="pb-camvid" autoplay playsinline muted style="width:100%;max-height:340px;background:#0b1220;border-radius:12px;object-fit:contain"></video>' +
+      '<div style="display:flex;gap:9px;flex-wrap:wrap;margin-top:9px"><button class="btn" id="pb-shoot" type="button" style="flex:1;min-width:140px">Jepret foto</button>' +
+      '<button class="btn ghost" id="pb-camclose" type="button">Tutup kamera</button>' +
+      '<button class="btn ghost" id="pb-camfallback" type="button" style="display:none">Buka kamera bawaan</button></div></div>' +
+      '<div id="pb-photostatus" style="color:var(--mut);font-size:12.5px;margin-top:5px">' + (existing && existing.photoId ? 'Foto nota tersimpan di perangkat ini. Ambil/pilih foto baru untuk mengganti.' : 'Ambil foto dengan kamera langsung atau pilih dari galeri. Sesudah foto siap, AI langsung membaca.') + '</div>' +
       '<img id="pb-preview" alt="Foto nota" style="display:none;max-width:100%;max-height:300px;border-radius:12px;margin-top:10px;border:1px solid var(--line)"></div>' +
-       '<div><label class="f">Baca otomatis — pilih model portal</label><select class="inp" id="pb-model" style="width:100%;margin-bottom:8px"><option value="">Otomatis (rantai cadangan)</option><option value="ocr-space">OCR.space</option><option value="@cf/google/gemma-4-26b-a4b-it">Cloudflare Gemma</option><option value="qwen/qwen3.8-27b">Groq Qwen</option><option value="google/gemma-4-31b-it:free">OpenRouter Gemma</option><option value="nvidia/nemotron-3.5-super-vl:free">OpenRouter Nemotron</option></select><button class="btn ghost" id="pb-portal" type="button" style="width:100%">' + (portalReady() ? 'Baca dengan portal' : 'Portal belum tersambung') + '</button>' +
-      '<div id="pb-portalstatus" style="color:var(--mut);font-size:12.5px;line-height:1.55;margin-top:6px">Hasil baca hanya mengisi form ini untuk dicek, tidak pernah langsung tersimpan.</div></div>' +
+      '<div><label class="f">Baca otomatis</label><button class="btn ghost" id="pb-portal" type="button" style="width:100%">' + (portalReady() ? 'Baca nota dengan AI' : 'AI belum tersambung') + '</button>' +
+      '<div id="pb-portalstatus" style="color:var(--mut);font-size:12.5px;line-height:1.55;margin-top:6px">Sesudah foto diambil/dipilih, AI membaca otomatis. Hasil hanya mengisi form ini untuk dicek, tidak pernah langsung tersimpan.</div></div>' +
       '<div><label class="f">Tanggal nota</label><input class="inp" id="pb-date" type="date" value="' + esc(d.date || todayKey(new Date(d.ts || Date.now()))) + '"></div>' +
       '<div><label class="f">Supplier / sales</label><input class="inp" id="pb-supplier" list="pb-suppliers" value="' + esc(d.supplier || '') + '" placeholder="Nama supplier / sales">' +
       '<datalist id="pb-suppliers">' + (state.suppliers || []).map(function (x) { return '<option value="' + esc(x.name) + '">'; }).join('') + '</datalist></div>' +
@@ -2374,20 +2383,72 @@ function purchaseForm(existing, draft) {
       else if ($('#pb-photostatus')) $('#pb-photostatus').textContent = 'Foto nota ada di perangkat tempat nota ini disimpan, tidak tampil di perangkat ini.';
     });
   }
-  $('#pb-photo').onchange = function () {
-    var f = this.files && this.files[0]; if (!f) return;
+  var camStream = null, aiBusy = false;
+  function stopNotaCam() {
+    if (camStream) { camStream.getTracks().forEach(function (t) { t.stop(); }); camStream = null; }
+    var v = $('#pb-camvid'); if (v) v.srcObject = null;
+    var panel = $('#pb-campanel'); if (panel) panel.style.display = 'none';
+  }
+  window.__stopNotaCam = stopNotaCam;
+  function setNotaPhoto(r, autoRead) {
+    photo = r;
+    var pv = $('#pb-preview'); if (pv) { pv.src = r.dataUrl; pv.style.display = ''; }
+    var ps = $('#pb-photostatus'); if (ps) ps.textContent = 'Foto siap: ' + r.width + '×' + r.height + ', ±' + Math.round(r.size / 1024) + 'KB. AI membaca otomatis…';
+    if (autoRead) readNotaAi();
+  }
+  function handleNotaFile(f) {
+    if (!f) return;
     $('#pb-photostatus').textContent = 'Mengompresi foto…';
-    compressNotaPhoto(f).then(function (r) {
-      photo = r;
-      $('#pb-preview').src = r.dataUrl; $('#pb-preview').style.display = '';
-      $('#pb-photostatus').textContent = 'Foto siap: ' + r.width + '×' + r.height + ', ±' + Math.round(r.size / 1024) + 'KB, disimpan di perangkat ini saja sesudah nota disimpan.';
-    }).catch(function (e) { toast('Foto gagal dibaca: ' + e.message); });
+    compressNotaPhoto(f).then(function (r) { setNotaPhoto(r, true); })
+      .catch(function (e) { toast('Foto gagal dibaca: ' + e.message); });
+  }
+  $('#pb-gallery').onclick = function () { stopNotaCam(); $('#pb-photo').click(); };
+  $('#pb-photo').onchange = function () { handleNotaFile(this.files && this.files[0]); this.value = ''; };
+  $('#pb-photo-camera').onchange = function () { handleNotaFile(this.files && this.files[0]); this.value = ''; };
+  $('#pb-camfallback').onclick = function () { stopNotaCam(); $('#pb-photo-camera').click(); };
+  $('#pb-camclose').onclick = function () { stopNotaCam(); $('#pb-photostatus').textContent = 'Kamera ditutup. Ambil foto dengan kamera langsung atau pilih dari galeri.'; };
+  $('#pb-camera').onclick = function () {
+    var panel = $('#pb-campanel'), vid = $('#pb-camvid'), fb = $('#pb-camfallback');
+    panel.style.display = ''; fb.style.display = 'none'; vid.style.display = ''; $('#pb-shoot').style.display = '';
+    $('#pb-photostatus').textContent = 'Menyalakan kamera… izinkan akses kamera bila diminta.';
+    function camErr(e) {
+      stopNotaCam(); panel.style.display = ''; fb.style.display = ''; vid.style.display = 'none'; $('#pb-shoot').style.display = 'none';
+      var denied = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
+      $('#pb-photostatus').textContent = denied
+        ? 'Izin kamera ditolak. Izinkan kamera untuk aplikasi/situs ini di pengaturan perangkat, lalu tekan Kamera langsung lagi — atau pakai tombol Buka kamera bawaan / Galeri.'
+        : 'Kamera langsung tidak tersedia di perangkat ini. Pakai tombol Buka kamera bawaan atau Galeri.';
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { camErr(null); return; }
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })
+      .then(function (stream) {
+        camStream = stream; vid.srcObject = stream;
+        $('#pb-photostatus').textContent = 'Kamera aktif — arahkan ke nota, lalu tekan Jepret foto.';
+        var pr = vid.play && vid.play(); if (pr && pr.catch) pr.catch(function () {});
+      })
+      .catch(function () {
+        navigator.mediaDevices.getUserMedia({ video: true, audio: false })
+          .then(function (stream) { camStream = stream; vid.srcObject = stream; $('#pb-photostatus').textContent = 'Kamera aktif — arahkan ke nota, lalu tekan Jepret foto.'; })
+          .catch(camErr);
+      });
   };
-  $('#pb-portal').onclick = function () {
-    if (!portalReady()) { toast('Portal diputus di perangkat ini. Sambungkan di Pengaturan → Pembukuan & Portal, atau input manual.'); return; }
-    if (!photo && !(existing && existing.photoId)) { toast('Pilih foto nota dulu, baru baca dengan portal.'); return; }
+  $('#pb-shoot').onclick = function () {
+    var vid = $('#pb-camvid');
+    if (!vid || !vid.videoWidth) { toast('Kamera belum siap. Tunggu sebentar, lalu jepret lagi.'); return; }
+    var scale = Math.min(1, 1280 / Math.max(vid.videoWidth, vid.videoHeight));
+    var w = Math.max(1, Math.round(vid.videoWidth * scale)), h = Math.max(1, Math.round(vid.videoHeight * scale));
+    var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    cv.getContext('2d').drawImage(vid, 0, 0, w, h);
+    var dataUrl = cv.toDataURL('image/jpeg', 0.72);
+    stopNotaCam();
+    setNotaPhoto({ dataUrl: dataUrl, size: Math.round(dataUrl.length * 0.75), width: w, height: h, name: 'foto-nota-kamera.jpg' }, true);
+  };
+  function readNotaAi() {
+    if (aiBusy) return;
+    if (!portalReady()) { $('#pb-portalstatus').textContent = 'AI belum tersambung di perangkat ini. Sambungkan di Pengaturan → Pembukuan & AI, atau input manual.'; return; }
+    if (!photo && !(existing && existing.photoId)) { toast('Ambil/pilih foto nota dulu, AI akan membaca otomatis.'); return; }
+    aiBusy = true;
     var cfg = portalCfg();
-    $('#pb-portalstatus').textContent = 'Mengirim foto ke portal untuk dibaca…';
+    $('#pb-portalstatus').textContent = 'AI sedang membaca foto nota…';
     var getPhoto = photo ? Promise.resolve(photo.dataUrl) : notaPhotoGet(existing.photoId);
     getPhoto.then(function (dataUrl) {
       if (!dataUrl) throw new Error('Foto tidak ada di perangkat ini');
@@ -2396,9 +2457,9 @@ function purchaseForm(existing, draft) {
       return fetch(cfg.url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-app-key': cfg.key },
-        body: JSON.stringify({ image_base64: dataUrl.split(',')[1] || '', mime: 'image/jpeg', model: (document.getElementById('pb-model') || {}).value || '' }),
+        body: JSON.stringify({ image_base64: dataUrl.split(',')[1] || '', mime: 'image/jpeg' }),
         signal: ctrl ? ctrl.signal : undefined
-      }).then(function (r) { if (timer) clearTimeout(timer); if (!r.ok) throw new Error('Portal menjawab HTTP ' + r.status); return r.json(); });
+      }).then(function (r) { if (timer) clearTimeout(timer); if (!r.ok) throw new Error('AI menjawab HTTP ' + r.status); return r.json(); });
     }).then(function (res) {
       var data = res.nota || res.data || res.result || res;
       var parsed = data.items ? { supplier: data.supplier || '', date: data.tanggal || '', noteNo: data.nomor_nota || data.noteNo || '', total: data.total || 0,
@@ -2412,15 +2473,16 @@ function purchaseForm(existing, draft) {
         $('#pb-lines').innerHTML = parsed.lines.map(purchaseLineHtml).join('');
         bindLines();
       }
-      source = 'portal';
+      source = 'ai';
       refreshLines(false);
-      $('#pb-portalstatus').textContent = 'Hasil portal (' + (res.sumber || 'portal') + ') sudah mengisi form. Cek dan betulkan dulu — belum tersimpan ke pembukuan.' + (res.validasi && res.validasi.masalah && res.validasi.masalah.length ? ' Catatan: ' + res.validasi.masalah.join('; ') : '');
-      audit('Portal nota dibaca', 'sumber ' + (res.sumber || 'portal') + ', hasil ditampilkan untuk dicek, belum disimpan'); save();
+      $('#pb-portalstatus').textContent = 'AI sudah mengisi form. Cek dan betulkan dulu — belum tersimpan ke pembukuan.' + (res.validasi && res.validasi.masalah && res.validasi.masalah.length ? ' Catatan: ' + cleanAiText(res.validasi.masalah.join('; ')) : '');
+      audit('AI nota dibaca', 'hasil ditampilkan untuk dicek, belum disimpan'); save();
     }).catch(function (e) {
-      $('#pb-portalstatus').textContent = 'Portal gagal membaca: ' + e.message + '. Input manual tetap bisa, foto tetap tersimpan saat nota disimpan.';
-    });
-  };
-  $('#pb-cancel').onclick = closeModal;
+      $('#pb-portalstatus').textContent = 'AI gagal membaca: ' + cleanAiText(e.message) + '. Tekan Baca nota dengan AI untuk coba lagi, atau input manual.';
+    }).then(function () { aiBusy = false; });
+  }
+  $('#pb-portal').onclick = readNotaAi;
+  $('#pb-cancel').onclick = function () { stopNotaCam(); closeModal(); };
   $('#pb-save').onclick = function () {
     var supplier = $('#pb-supplier').value.trim();
     var dateVal = $('#pb-date').value;
@@ -2774,7 +2836,8 @@ function setFeature(key, on) {
 
 function changelogHtml() {
   var versi = [
-    ['beta 2.1.0', '29 Desember 2026', ['Pembukuan tersambung Portal AI RG: foto nota dibaca otomatis, model bisa diganti, hasil tetap dicek Admin sebelum disimpan.', 'Tampilan login diperbaiki dan daftar akun demo dihilangkan.', 'Tampilan semua role (Admin/Manager/Kasir) di HP, tablet, dan PC dirapikan — tombol tidak kepotong lagi.', 'Isi terkecil satuan baru default 1.', 'Changelog ini ditambahkan di Pengaturan.']],
+    ['beta 2.1.1', '29 Desember 2026', ['Foto nota bisa diambil dengan Kamera langsung atau galeri, sesudah itu AI membaca otomatis dan hasil tetap dicek Admin sebelum disimpan.', 'Tampilan Pembukuan lebih sederhana: AI TERSAMBUNG.']],
+    ['beta 2.1.0', '29 Desember 2026', ['Pembukuan tersambung AI: foto nota dibaca otomatis, hasil tetap dicek Admin sebelum disimpan.', 'Tampilan login diperbaiki dan daftar akun demo dihilangkan.', 'Tampilan semua role (Admin/Manager/Kasir) di HP, tablet, dan PC dirapikan — tombol tidak kepotong lagi.', 'Isi terkecil satuan baru default 1.', 'Changelog ini ditambahkan di Pengaturan.']],
     ['beta 2.0.0', '29 Desember 2026', ['Nama aplikasi menjadi RGC POS dengan ikon baru hijau gelap.', 'Hutang wajib nama pelanggan, shortcut hanya di PC, fitur bisa di-on/off Admin.', 'Nota pembelian sama seperti Kasir, barang baru dari nota masuk database barang.', 'Daftar barang/pelanggan lebih rapat, ikon menu lebih mudah dibedakan.']],
     ['1.0.14', '29 Desember 2026', ['Status printer USB di PC terbaca benar: tersambung dan namanya tampil.']],
     ['1.0.13', '29 Desember 2026', ['Menu Pembukuan khusus Admin: nota pembelian dan kas masuk/keluar.', 'Kasir kembali popup cari barang + keranjang penuh satu layar.']],
@@ -2783,7 +2846,7 @@ function changelogHtml() {
     ['1.0.10', '28 Desember 2026', ['Printer Bluetooth Android terbukti jalan, auto-update PC terbukti.']],
     ['1.0.0 – 1.0.9', '27–28 Desember 2026', ['Kasir multi-satuan, stok, pelanggan, buku hutang, laporan, karyawan & role, struk thermal 58/80mm, scanner, dan aplikasi PC/Android.']]
   ];
-  return '<div class="card" id="set-changelog"><h3>Changelog — Riwayat Versi</h3><div class="csub">Versi sekarang: <b>RGC POS beta 2.1.0</b> · semua role boleh melihat</div>' +
+  return '<div class="card" id="set-changelog"><h3>Changelog — Riwayat Versi</h3><div class="csub">Versi sekarang: <b>RGC POS beta 2.1.1</b> · semua role boleh melihat</div>' +
     versi.map(function (v) {
       return '<div style="border-top:1px solid var(--line);padding:12px 0"><b style="font-size:16px">' + v[0] + '</b> <span style="color:var(--mut);font-size:13px">· ' + v[1] + '</span><ul style="margin:8px 0 0;padding-left:20px;line-height:1.65">' +
         v[2].map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul></div>';
@@ -2801,7 +2864,7 @@ function vPengaturan() {
   }
   $('#main').innerHTML = topbar('Pengaturan', 'Pilih kategori pengaturan di bawah. Setiap perubahan langsung tersimpan otomatis.') +
    '<div style="display:flex;gap:8px;flex-wrap:wrap;padding-bottom:14px">' +
-  [['set-toko','Toko & Struk'],['set-kasir','Kasir & Pembayaran'],['set-printer','Printer']].concat(isPcShortcutDevice() ? [['set-shortcut','Shortcut']] : []).concat(session.user.role === 'Admin' ? [['set-fitur','Fitur On/Off'],['set-portal','Pembukuan & Portal']] : []).concat([['set-data','Data & Backup'],['set-panduan','Panduan'],['set-changelog','Changelog']]).map(function (c) {
+  [['set-toko','Toko & Struk'],['set-kasir','Kasir & Pembayaran'],['set-printer','Printer']].concat(isPcShortcutDevice() ? [['set-shortcut','Shortcut']] : []).concat(session.user.role === 'Admin' ? [['set-fitur','Fitur On/Off'],['set-portal','Pembukuan & AI']] : []).concat([['set-data','Data & Backup'],['set-panduan','Panduan'],['set-changelog','Changelog']]).map(function (c) {
     return '<button class="btn ghost sm" data-setcat="' + c[0] + '" style="flex:none">' + c[1] + '</button>';
   }).join('') + '</div>' +
   '<div class="grid cols2"><div class="card" id="set-toko"><h3>Toko & Struk</h3><div class="csub">Tampil di kepala dan kaki struk</div>' +
@@ -2833,7 +2896,7 @@ function vPengaturan() {
   '<div class="card" id="set-savebar"><div class="demo-note" style="margin:0">Isi tulisan struk bebas ditambah apa pun. Tapi <b>layout fix per ukuran</b>: 58mm = 32 karakter, 80mm = 48 karakter, garis tepi terkunci dan tidak bisa dicustom. Tulisan yang melebihi lebar otomatis turun ke baris bawah di dalam batas itu.</div>' +
     '<div style="height:16px"></div>' +
     '<button class="btn ghost" id="st-test">Tes struk</button></div>' +
-  '<div class="card" id="set-versi"><h3>Versi & Pembaruan</h3><div class="csub">RGC POS <span id="st-version">beta 2.1.0</span></div><button class="btn" id="st-checkupdate">Cek pembaruan</button> <span id="st-updatemsg" style="color:var(--mut)"></span></div>' +
+  '<div class="card" id="set-versi"><h3>Versi & Pembaruan</h3><div class="csub">RGC POS <span id="st-version">beta 2.1.1</span></div><button class="btn" id="st-checkupdate">Cek pembaruan</button> <span id="st-updatemsg" style="color:var(--mut)"></span></div>' +
   '<div class="card" id="set-printer"><h3>Printer</h3><div class="csub">' + (window.rgcNative ? 'Aplikasi Windows: cetak diam ke printer Windows (POS-58 / Epson), tanpa pairing, tanpa dialog.' : androidPrinter ? 'Aplikasi Android: printer Bluetooth langsung (classic/SPP + BLE), tanpa dialog. Pasangkan printer dulu di Pengaturan Bluetooth HP/tablet.' : 'HP/tablet: printer Bluetooth langsung tanpa dialog.') + ' Kertas ' + (s.paper || '58') + 'mm.</div>' +
     (window.rgcNative ? '<p style="line-height:1.7;margin-top:0"><b>Status: <span id="st-printerstatus">' + esc(printerStatusText().replace('Printer: ', '')) + '</span></b><br>Printer Windows (POS-58/Epson/USB) dibaca otomatis dari daftar printer Windows, sama dengan yang dipakai mencetak. Colok printer USB lalu status berubah sendiri.</p><button class="btn" id="st-test2">Tes cetak</button><input type="hidden" id="st-method" value="browser"><input type="hidden" id="st-ip" value="' + esc(s.printerIp || '') + '">' :
     '<p style="line-height:1.7;margin-top:0"><b>Status: ' + esc(printerStatusText().replace('Printer: ', '')) + '</b></p>' +
@@ -2842,13 +2905,10 @@ function vPengaturan() {
     '</div>' +
   (isPcShortcutDevice() ? shortcutSettingsHtml() : '') +
   (session.user.role === 'Admin' ? featureSettingsHtml() : '') +
-  (session.user.role === 'Admin' ? '<div class="card" id="set-portal"><h3>Pembukuan &amp; Portal</h3><div class="csub">Khusus Admin. Portal AI RG tersambung bawaan di semua sistem; khusus Admin, bisa diganti atau diputus per perangkat.</div>' +
-    '<p style="line-height:1.7;margin-top:0">' + esc(portalStatusText()) + '</p>' +
-    '<div class="formgrid"><div class="full"><label class="f">Alamat portal baca nota</label><input class="inp" id="portal-url" placeholder="https://portal-ai-rg.ryanrg.workers.dev/v1/nota" value="' + esc(portalCfg().url) + '" autocomplete="off"></div>' +
-    '<div class="full"><label class="f">Kunci aplikasi portal</label><input class="inp" id="portal-key" type="password" placeholder="Kosong = kunci bawaan RGC POS" value="" autocomplete="off">' +
-    '<div style="color:var(--mut);font-size:12.5px;margin-top:5px">Kosongkan untuk memakai kunci aplikasi bawaan RGC POS. Kunci pengganti tersimpan di perangkat ini saja, tidak ikut sinkron cloud/backup. Ini bukan API key penyedia AI — kunci penyedia hanya di server portal.</div></div></div>' +
-    '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><button class="btn" id="portal-save">Simpan konfigurasi portal</button><button class="btn ghost" id="portal-clear">Putuskan portal</button></div>' +
-    '<p style="color:var(--mut);line-height:1.7">Jalur portal: OCR.space + parser lokal, cadangan AI vision Cloudflare, validasi jumlah × harga = total, berhenti di batas kuota, total tidak cocok masuk antrean cek manusia. Hasil portal selalu dicek Admin dulu sebelum masuk pembukuan, tidak pernah auto-save.</p></div>' : '') +
+  (session.user.role === 'Admin' ? '<div class="card" id="set-portal"><h3>Pembukuan &amp; AI</h3><div class="csub">Khusus Admin.</div>' +
+    '<p style="line-height:1.7;margin-top:0"><b>' + esc(portalStatusText()) + '</b></p>' +
+    '<p style="color:var(--mut);line-height:1.7">Foto nota dibaca otomatis, jumlah × harga divalidasi, total tidak cocok ditandai Perlu cek. Hasil selalu dicek Admin dulu sebelum masuk pembukuan, tidak pernah tersimpan otomatis.</p>' +
+    '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">' + (portalReady() ? '<button class="btn ghost" id="portal-clear">Putuskan AI di perangkat ini</button>' : '<button class="btn" id="portal-save">Sambungkan AI</button>') + '</div></div>' : '') +
   '<div class="card" id="set-data"><h3>Data & Backup</h3><div class="csub">Data toko milik klien, bukan disandera aplikasi</div>' +
     '<p style="line-height:1.7;margin-top:0">Backup otomatis tersinkron ke cloud (Firestore) setiap ada perubahan saat online. Unduh salinan lengkap kapan saja:</p>' +
     '<button class="btn" id="st-backup">Unduh backup semua data (JSON)</button> ' +
@@ -2900,8 +2960,8 @@ function vPengaturan() {
   bindShortcutSettings();
   $$('[data-feature]').forEach(function (c) { c.onchange = function () { setFeature(c.dataset.feature, c.checked); }; });
   if (session.user.role !== 'Admin') $$('#st-lowwarn,#st-lunas,#st-showpoints,#st-showpromo,#st-showdiskon,[data-payset]').forEach(function (el) { el.disabled = true; el.title = 'Khusus Admin — Pengaturan → Fitur On/Off'; });
-  var __ps = $('#portal-save'); if (__ps) __ps.onclick = function () { try { localStorage.removeItem('rgc-portal-off'); var __pu=$('#portal-url').value.trim(), __pk=$('#portal-key').value.trim(); if (__pu) localStorage.setItem('rgc-portal-url', __pu); else localStorage.removeItem('rgc-portal-url'); if (__pk) localStorage.setItem('rgc-portal-key', __pk); else localStorage.removeItem('rgc-portal-key'); } catch (e) {} audit('Portal nota dikonfigurasi', portalReady() ? 'alamat + kunci aplikasi tersimpan di perangkat ini' : 'konfigurasi portal belum lengkap'); save(); toast(portalReady() ? 'Portal tersambung di perangkat ini.' : 'Konfigurasi portal belum lengkap.'); };
-  var __pc = $('#portal-clear'); if (__pc) __pc.onclick = function () { try { localStorage.setItem('rgc-portal-off','1'); localStorage.removeItem('rgc-portal-url'); localStorage.removeItem('rgc-portal-key'); } catch (e) {} audit('Portal nota diputus', 'konfigurasi portal dihapus dari perangkat ini'); save(); pengaturanCat = 'set-portal'; renderApp(); toast('Portal diputus dari perangkat ini.'); };
+  var __ps = $('#portal-save'); if (__ps) __ps.onclick = function () { try { localStorage.removeItem('rgc-portal-off'); localStorage.removeItem('rgc-portal-url'); localStorage.removeItem('rgc-portal-key'); } catch (e) {} audit('AI nota disambungkan', 'AI tersambung di perangkat ini'); save(); pengaturanCat = 'set-portal'; renderApp(); toast('AI TERSAMBUNG di perangkat ini.'); };
+  var __pc = $('#portal-clear'); if (__pc) __pc.onclick = function () { try { localStorage.setItem('rgc-portal-off','1'); localStorage.removeItem('rgc-portal-url'); localStorage.removeItem('rgc-portal-key'); } catch (e) {} audit('AI nota diputus', 'AI diputus dari perangkat ini'); save(); pengaturanCat = 'set-portal'; renderApp(); toast('AI diputus dari perangkat ini.'); };
   showSetCat(document.getElementById(pengaturanCat) ? pengaturanCat : 'set-toko');
   var __storeBefore = JSON.parse(JSON.stringify(state.store || {}));
   /* Simpan per-field: hanya field yang disentuh yang diubah, kategori
@@ -3331,7 +3391,7 @@ window.addEventListener('beforeinstallprompt', function (e) {
   var bar = document.createElement('div');
   bar.id = 'installbar';
   bar.style.cssText = 'position:fixed;left:14px;right:14px;bottom:86px;z-index:80;background:#0b1220;color:#fff;border-radius:16px;padding:16px;display:flex;gap:12px;align-items:center;box-shadow:0 14px 40px rgba(0,0,0,.35)';
-  bar.innerHTML = '<div style="flex:1"><b>Install RGC POS beta 2.1.0 di perangkat ini?</b><div style="color:#b9c7dd;font-size:13px;margin-top:3px">Jadi aplikasi layar penuh, tetap jalan offline, tidak hilang kena tombol Back.</div></div>' +
+  bar.innerHTML = '<div style="flex:1"><b>Install RGC POS beta 2.1.1 di perangkat ini?</b><div style="color:#b9c7dd;font-size:13px;margin-top:3px">Jadi aplikasi layar penuh, tetap jalan offline, tidak hilang kena tombol Back.</div></div>' +
     '<button class="btn" id="install-yes">Install</button><button class="btn ghost" id="install-no" style="color:#fff;border-color:#445">Nanti</button>';
   document.body.appendChild(bar);
   document.getElementById('install-yes').onclick = function () { bar.remove(); deferredInstall.prompt(); deferredInstall.userChoice.then(function () { deferredInstall = null; }); };
