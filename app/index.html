@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>RGC POS — Web POS Toko Sembako & Grosir beta 2.1.3</title>
-<meta name="description" content="RGC POS beta 2.1.3: web POS profesional dengan stok multi-satuan, scanner barcode, role karyawan, buku hutang, laporan, dan cetak struk Bluetooth tanpa dialog. RG Studio @ryanreynaldy">
+<title>RGC POS — Web POS Toko Sembako & Grosir beta 2.1.4</title>
+<meta name="description" content="RGC POS beta 2.1.4: web POS profesional dengan stok multi-satuan, scanner barcode, role karyawan, buku hutang, laporan, dan cetak struk Bluetooth tanpa dialog. RG Studio @ryanreynaldy">
 <meta name="theme-color" content="#09462b">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.json">
@@ -76,6 +76,13 @@ a{color:var(--blue)}
 .topbar .sp{flex:1}
 .pill{display:inline-flex;align-items:center;gap:7px;background:#fff;border:1.5px solid var(--line);border-radius:999px;padding:7px 13px;font-size:13px;font-weight:650}
 .pill i{width:8px;height:8px;border-radius:50%;background:var(--acc)}
+.inddot{width:11px;height:11px;border-radius:50%;flex:none;display:inline-block}.inddot.on{background:#16a34a}.inddot.off{background:#dc2626}
+.syncring{width:15px;height:15px;border-radius:50%;flex:none;display:inline-block;border:2.5px solid var(--acc);border-top-color:transparent;box-sizing:border-box}
+.syncring.spin{animation:syncspin 0.9s linear infinite}.syncring.bad{border-color:#dc2626;border-top-color:transparent}.syncring.off{border-color:#d97706;border-top-color:transparent}
+@keyframes syncspin{to{transform:rotate(360deg)}}
+.themebtn{width:20px;height:20px;border-radius:50%;flex:none;cursor:pointer;padding:0;box-sizing:border-box}
+.themebtn.to-dark{background:#111827;border:2px solid #111827}
+.themebtn.to-light{background:#fff;border:2px solid #9ca3af}
 .pill.off i{background:var(--amber)}
 .grid{display:grid;gap:16px}
 .kpis{grid-template-columns:repeat(4,1fr)}
