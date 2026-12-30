@@ -1,4 +1,4 @@
-// RGC POS beta 2.1.0 — Electron (Windows x64)
+// RGC POS beta 2.1.5 — Electron (Windows x64)
 // RG Studio · creator @ryanreynaldy
 const { app, BrowserWindow, Menu, shell, session, ipcMain } = require('electron');
 const path = require('path');
@@ -32,6 +32,13 @@ function createWindow() {
 
 ipcMain.handle('check-update', async () => { try { const { autoUpdater } = require('electron-updater'); autoUpdater.allowPrerelease = true; const r = await autoUpdater.checkForUpdates(); return { version: app.getVersion(), update: r && r.updateInfo ? r.updateInfo.version : null }; } catch (e) { return { version: app.getVersion(), error: String(e && e.message || e) }; } });
 ipcMain.handle('app-version', () => app.getVersion());
+// Ambil fokus jendela sendiri sesudah Keluar (Ryan 30 Des): layar login
+// tampil tetapi tidak bisa diklik/diketik sampai tombol Windows dipencet.
+ipcMain.handle('focus-window', (event) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); win.webContents.focus(); }
+  return true;
+});
 // Deteksi printer Windows untuk ukuran kertas otomatis: POS-58/micro = 58mm, Epson 80/82 = 80mm.
 // Pilih printer thermal eksplisit: Epson TM-T82 / POS-58 / RPP02N / micro,
 // walau bukan printer default Windows. Default hanya cadangan terakhir.
@@ -152,13 +159,14 @@ app.whenReady().then(() => {
       const win = BrowserWindow.getAllWindows()[0];
       dialog.showMessageBox(win, {
         type: 'info',
-        title: 'Pembaruan RGC POS beta 2.1.0',
+        title: 'Pembaruan RGC POS',
         message: 'Versi baru ' + (info && info.version ? info.version : '') + ' sudah terunduh.',
         detail: 'Update sekarang? Aplikasi akan restart sebentar. Pilih Nanti kalau lagi transaksi — update tetap terpasang saat aplikasi ditutup.',
         buttons: ['Update sekarang', 'Nanti'],
         defaultId: 1,
         cancelId: 1
       }).then((r) => {
+        if (win) { win.focus(); win.webContents.focus(); }
         if (r.response === 0) { try { autoUpdater.quitAndInstall(true, true); } catch (e) {} }
       }).catch(() => {});
     });
