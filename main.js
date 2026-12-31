@@ -1,4 +1,4 @@
-// RGC POS beta 2.1.6 — Electron (Windows x64)
+// RGC POS beta 2.1.8 — Electron (Windows x64)
 // RG Studio · creator @ryanreynaldy
 const { app, BrowserWindow, Menu, shell, session, ipcMain } = require('electron');
 const path = require('path');
@@ -9,7 +9,7 @@ function createWindow() {
     height: 800,
     minWidth: 900,
     minHeight: 600,
-    title: 'RGC POS — Web POS Toko Sembako & Grosir beta 2.1.6',
+    title: 'RGC POS — Web POS Toko Sembako & Grosir beta 2.1.8',
     icon: path.join(__dirname, 'app', 'icon.png'),
     backgroundColor: '#0b1220',
     autoHideMenuBar: true,
@@ -36,7 +36,7 @@ ipcMain.handle('app-version', () => app.getVersion());
 // tampil tetapi tidak bisa diklik/diketik sampai tombol Windows dipencet.
 ipcMain.handle('focus-window', (event) => {
   const win = BrowserWindow.fromWebContents(event.sender);
-  if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); win.webContents.focus(); }
+  if (win && !win.isFocused()) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); win.webContents.focus(); }
   return true;
 });
 // Deteksi printer Windows untuk ukuran kertas otomatis: POS-58/micro = 58mm, Epson 80/82 = 80mm.

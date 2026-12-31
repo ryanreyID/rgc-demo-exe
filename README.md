@@ -7,8 +7,8 @@ RG Studio · creator @ryanreynaldy
 1. Push repo ini ke GitHub (branch `main`), atau jalankan workflow manual:
    tab **Actions** → **Build EXE Windows (portable)** → **Run workflow**.
 2. Tunggu job `build-windows` selesai (runner `windows-latest`).
-3. Unduh artifact **RGC-POS-beta-2.1.7-windows-exe** di halaman run tersebut.
-4. Isinya satu file `RGC-POS-beta-2.1.7-portable.exe` (installer: `RGC-POS-beta-2.1.7-setup.exe`) — klik dua kali langsung jalan,
+3. Unduh artifact **RGC-POS-beta-2.1.8-windows-exe** di halaman run tersebut.
+4. Isinya satu file `RGC-POS-beta-2.1.8-portable.exe` (installer: `RGC-POS-beta-2.1.8-setup.exe`) — klik dua kali langsung jalan,
    tanpa install. Bisa disalin ke flashdisk/PC lain.
 
 ## Catatan jujur
