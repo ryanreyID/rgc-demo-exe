@@ -1,4 +1,4 @@
-// RGC POS beta 2.1.5 — Electron (Windows x64)
+// RGC POS beta 2.1.6 — Electron (Windows x64)
 // RG Studio · creator @ryanreynaldy
 const { app, BrowserWindow, Menu, shell, session, ipcMain } = require('electron');
 const path = require('path');
@@ -9,7 +9,7 @@ function createWindow() {
     height: 800,
     minWidth: 900,
     minHeight: 600,
-    title: 'RGC POS — Web POS Toko Sembako & Grosir beta 2.1.0',
+    title: 'RGC POS — Web POS Toko Sembako & Grosir beta 2.1.6',
     icon: path.join(__dirname, 'app', 'icon.png'),
     backgroundColor: '#0b1220',
     autoHideMenuBar: true,
