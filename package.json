@@ -10,11 +10,11 @@
     ],
     "nsis": {
       "allowToChangeInstallationDirectory": true,
-      "artifactName": "RGC-POS-beta-2.1.8-setup.exe",
+      "artifactName": "RGC-POS-beta-2.1.9-setup.exe",
       "oneClick": false
     },
     "portable": {
-      "artifactName": "RGC-POS-beta-2.1.8-portable.exe"
+      "artifactName": "RGC-POS-beta-2.1.9-portable.exe"
     },
     "productName": "RGC POS",
     "publish": [
@@ -35,7 +35,7 @@
   "dependencies": {
     "electron-updater": "^6.3.9"
   },
-  "description": "RGC POS beta 2.1.8 \u2014 Web POS Toko Sembako & Grosir (Windows). RG Studio @ryanreynaldy",
+  "description": "RGC POS beta 2.1.9 \u2014 Web POS Toko Sembako & Grosir (Windows). RG Studio @ryanreynaldy",
   "devDependencies": {
     "electron": "^33.2.1",
     "electron-builder": "^25.1.8"
@@ -49,5 +49,5 @@
     "postinstall": "node -e \"const fs=require('fs');const b=Buffer.from(fs.readFileSync('build/icon.b64','utf8').replace(/\\s/g,''),'base64');fs.mkdirSync('build',{recursive:true});for(const f of ['build/icon.png','app/icon.png','app/icon-512.png','app/icon-192.png','app/icon-180.png'])fs.writeFileSync(f,b);const l=Buffer.from(fs.readFileSync('build/logo-wa.b64','utf8').replace(/\\s/g,''),'base64');fs.writeFileSync('app/logo-wa.png',l);console.log('Ikon RGC POS + logo hijau WhatsApp terpasang',b.length,l.length,'byte')\"",
     "start": "electron ."
   },
-  "version": "2.1.8-beta"
+  "version": "2.1.9-beta"
 }
