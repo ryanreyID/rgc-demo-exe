@@ -1,5 +1,5 @@
-/* RGC POS beta 2.1.9 service worker — offline app shell. RG Studio @ryanreynaldy */
-const CACHE = 'rgc-pos-beta-2.1.9';
+/* RGC POS beta 2.1.10 service worker — offline app shell. RG Studio @ryanreynaldy */
+const CACHE = 'rgc-pos-beta-2.1.10';
 const ASSETS = ['./', 'index.html', 'manifest.json', 'icon.svg', 'icon.png', 'icon-192.png', 'icon-512.png', 'js/core.js', 'js/app.js', 'js/firebase-config.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
